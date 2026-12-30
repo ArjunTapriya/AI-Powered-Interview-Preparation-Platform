@@ -7,7 +7,14 @@ import { registerProcessHandlers } from "./middleware/processHandlers";
 
 async function bootstrap(): Promise<void> {
   registerProcessHandlers();
-  await connectDatabase();
+  try {
+    await connectDatabase();
+  } catch (error) {
+    logger.warn(
+      "Database connection could not be established on startup. Server running in degraded mode until DB is available.",
+      { error }
+    );
+  }
 
   const app = createApp();
 
