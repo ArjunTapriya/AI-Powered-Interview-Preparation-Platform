@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
-const API_BASE = 'http://localhost:4000/api';
+import { apiFetch } from '../../../../utils/apiFetch';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -31,7 +31,8 @@ export const MentorChatPanel: React.FC<MentorChatPanelProps> = ({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const getToken = () => localStorage.getItem('interview_prep_token') ?? '';
+
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   /**
    * Sends a request to the SSE /mentor/stream endpoint and streams
@@ -60,12 +61,8 @@ export const MentorChatPanel: React.FC<MentorChatPanelProps> = ({
     abortRef.current = controller;
 
     try {
-      const res = await fetch(`${API_BASE}/mentor/stream`, {
+      const res = await apiFetch('/mentor/stream', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${getToken()}`,
-        },
         body: JSON.stringify({
           interviewSessionId,
           questionId,
@@ -84,7 +81,7 @@ export const MentorChatPanel: React.FC<MentorChatPanelProps> = ({
       const decoder = new TextDecoder();
       let buffer = '';
 
-      while (true) {
+      stream: while (true) {
         const { done, value } = await reader.read();
         if (done) break;
 
@@ -96,37 +93,39 @@ export const MentorChatPanel: React.FC<MentorChatPanelProps> = ({
           const trimmed = line.trim();
           if (!trimmed.startsWith('data: ')) continue;
           const jsonStr = trimmed.slice(6);
+          let parsed;
           try {
-            const parsed = JSON.parse(jsonStr);
-            if (parsed.done) break;
-            if (parsed.error) throw new Error(parsed.error);
-            if (parsed.token) {
-              setMessages((prev) => {
-                const updated = [...prev];
-                const last = updated[updated.length - 1];
-                if (last?.role === 'assistant') {
-                  updated[updated.length - 1] = {
-                    ...last,
-                    content: last.content + parsed.token,
-                  };
-                }
-                return updated;
-              });
-            }
+            parsed = JSON.parse(jsonStr);
           } catch {
-            // skip malformed
+            continue;
+          }
+          if (parsed.done) break stream;
+          if (parsed.error) throw new Error(parsed.error);
+          if (parsed.token) {
+            setMessages((prev) => {
+              const updated = [...prev];
+              const last = updated[updated.length - 1];
+              if (last?.role === 'assistant') {
+                updated[updated.length - 1] = {
+                  ...last,
+                  content: last.content + parsed.token,
+                };
+              }
+              return updated;
+            });
           }
         }
       }
-    } catch (err: any) {
-      if (err.name !== 'AbortError') {
+    } catch (err) {
+      if (!controller.signal.aborted) {
+        const message = err instanceof Error ? err.message : 'Stream failed. Please try again.';
         setMessages((prev) => {
           const updated = [...prev];
           const last = updated[updated.length - 1];
           if (last?.role === 'assistant') {
             updated[updated.length - 1] = {
               ...last,
-              content: last.content || `⚠️ ${err.message || 'Stream failed. Please try again.'}`,
+              content: [last.content, message].filter(Boolean).join('\n\n'),
               streaming: false,
             };
           }
@@ -134,16 +133,17 @@ export const MentorChatPanel: React.FC<MentorChatPanelProps> = ({
         });
       }
     } finally {
-      // Mark streaming as done
-      setMessages((prev) => {
-        const updated = [...prev];
-        const last = updated[updated.length - 1];
-        if (last?.role === 'assistant') {
-          updated[updated.length - 1] = { ...last, streaming: false };
-        }
-        return updated;
-      });
-      setLoading(false);
+      if (abortRef.current === controller && !controller.signal.aborted) {
+        setMessages((prev) => {
+          const updated = [...prev];
+          const last = updated[updated.length - 1];
+          if (last?.role === 'assistant') {
+            updated[updated.length - 1] = { ...last, streaming: false };
+          }
+          return updated;
+        });
+        setLoading(false);
+      }
     }
   };
 

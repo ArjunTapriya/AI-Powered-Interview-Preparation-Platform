@@ -1,23 +1,18 @@
+import { useQuestionSets } from "../../../hooks/useQuestionSets";
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../../../store/AppContext";
-import { apiFetch } from "../../../utils/apiFetch";
-import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 
 export const QuestionSeriesList: React.FC = () => {
   const navigate = useNavigate();
   const { user, history } = useApp() as any;
 
-  const { data: seriesData, isLoading } = useQuery({
-    queryKey: ["questions", "sets"],
-    queryFn: async () => {
-      const res = await apiFetch("/questions/sets");
-      const data = await res.json();
-      if (res.ok && data.success) return data.data.sets;
-      return null;
-    },
-  });
+  const { data: seriesData, isLoading, isError, refetch } = useQuestionSets();
+
+  if (isError) {
+    return <div role="alert" className="p-6">Could not load questions. <button className="underline" onClick={() => void refetch()}>Try again</button></div>;
+  }
 
   if (isLoading || !seriesData) {
     return (
@@ -79,8 +74,7 @@ export const QuestionSeriesList: React.FC = () => {
         const barClass = barColors[series.colorClass as keyof typeof barColors];
 
         return (
-          <div
-            key={series.id}
+          <button type="button" key={series.id}
             onClick={() => navigate(`/series/${series.id}`)}
             className="relative overflow-hidden w-full bg-[rgba(255,255,255,0.02)] rounded-xl border border-[var(--surface-border-new)] px-5 py-5 cursor-pointer hover:border-[var(--accent-primary)]/40 hover:bg-[rgba(var(--accent-rgb),0.03)] transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_15px_40px_-10px_rgba(var(--accent-rgb),0.25)] flex justify-between items-center group z-10"
           >
@@ -121,7 +115,7 @@ export const QuestionSeriesList: React.FC = () => {
                 <ChevronRight size={16} className="text-[var(--accent-primary)]" />
               </div>
             </div>
-          </div>
+          </button>
         );
       })}
     </div>

@@ -74,11 +74,11 @@ export function extractRefreshToken(req: Request): string | null {
  *             properties:
  *               name:
  *                 type: string
- *                 example: Arjun Tapriya
+ *                 example: Sam Taylor
  *               email:
  *                 type: string
  *                 format: email
- *                 example: arjun@example.com
+ *                 example: sam@example.test
  *               password:
  *                 type: string
  *                 format: password

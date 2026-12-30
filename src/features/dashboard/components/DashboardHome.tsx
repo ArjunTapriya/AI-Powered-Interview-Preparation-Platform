@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo } from "react";
+import { useQuestionSets } from "../../../hooks/useQuestionSets";
+import React, { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../../../utils/apiFetch";
 import { useApp, type EvaluationMetrics } from "../../../store/AppContext";
@@ -47,7 +48,7 @@ const RadarChart: React.FC<{ metrics: EvaluationMetrics }> = ({ metrics }) => {
 
   return (
     <div className="relative w-full max-w-[280px] mx-auto flex items-center justify-center">
-      <svg width="300" height="300" className="overflow-visible">
+      <svg viewBox="-60 -20 420 340" width="100%" height="100%" className="overflow-visible">
         {/* Background grids */}
         {[0.25, 0.5, 0.75, 1].map((scale, i) => {
           const size = 120 * scale;
@@ -134,7 +135,7 @@ const getCurrentWeekDates = () => {
 
 export const DashboardHome: React.FC = () => {
   const navigate = useNavigate();
-  const { user, streak, history, accessToken, recommendation, fetchRecommendations, pingStreak, prepGuidesCache, setCurrentEvaluationId } = useApp() as any;
+  const { user, streak, history, accessToken, pingStreak, prepGuidesCache, setCurrentEvaluationId } = useApp();
 
   const insight = useMemo(() => {
     const latestSession = history && history.length > 0 ? history[0] : null;
@@ -164,8 +165,9 @@ export const DashboardHome: React.FC = () => {
   const averages = useMemo<EvaluationMetrics>(() => {
     if (history && history.length > 0) {
       let c = 0, s = 0, a = 0, comm = 0;
-      history.forEach((session: any) => {
-        const metrics = session.metrics || {};
+      history.forEach((session) => {
+        const metrics = session.metrics;
+        if (!metrics) return;
         c += metrics.correctness !== undefined ? metrics.correctness : 0;
         s += metrics.speed !== undefined ? metrics.speed : 0;
         a += metrics.architecture !== undefined ? metrics.architecture : 0;
@@ -185,21 +187,13 @@ export const DashboardHome: React.FC = () => {
       return uRadar;
     }
 
-    return {
-      correctness: 75,
-      speed: 65,
-      architecture: 70,
-      communication: 60,
-    };
+    return { correctness: 0, speed: 0, architecture: 0, communication: 0 };
   }, [history, user]);
-
-  const [lowestMetricName, setLowestMetricName] = useState<string>("correctness");
-  const [activityLog, setActivityLog] = useState<number[]>([]);
 
   const currentWeekDates = useMemo(() => getCurrentWeekDates(), []);
 
   const { data: weeklyActivityData } = useQuery({
-    queryKey: ["analytics", "weeklyActivity", currentWeekDates],
+    queryKey: ["analytics", "weeklyActivity", user.email, currentWeekDates],
     queryFn: async () => {
       if (!accessToken) return null;
       const res = await apiFetch(`/analytics/activity/weekly?dates=${currentWeekDates.join(",")}`);
@@ -212,9 +206,9 @@ export const DashboardHome: React.FC = () => {
   const weeklyDurations = useMemo(() => {
     const list = [0, 0, 0, 0, 0, 0, 0];
     if (weeklyActivityData?.success && weeklyActivityData.data?.activity) {
-      const activityList = weeklyActivityData.data.activity;
+      const activityList: { date: string; durationMinutes: number }[] = weeklyActivityData.data.activity;
       currentWeekDates.forEach((date, index) => {
-        const match = activityList.find((a: any) => a.date === date);
+        const match = activityList.find((a) => a.date === date);
         if (match) {
           list[index] = match.durationMinutes;
         }
@@ -225,196 +219,23 @@ export const DashboardHome: React.FC = () => {
 
   const chartConfig = useMemo(() => {
     const maxVal = Math.max(...weeklyDurations);
-    let limit = 60;
-    let topLabel = "1h";
-    let midLabel = "30m";
-
-    if (maxVal <= 60) {
-      limit = 60;
-      topLabel = "1h";
-      midLabel = "30m";
-    } else if (maxVal <= 120) {
-      limit = 120;
-      topLabel = "2h";
-      midLabel = "1h";
-    } else {
-      const hours = Math.ceil(maxVal / 60);
-      limit = hours * 60;
-      topLabel = `${hours}h`;
-      if (hours % 2 === 0) {
-        midLabel = `${hours / 2}h`;
-      } else {
-        midLabel = `${(hours / 2).toFixed(1)}h`;
-      }
-    }
-
-    return { limit, topLabel, midLabel };
+    const hours = Math.max(1, Math.ceil(maxVal / 60));
+    return { limit: hours * 60, topLabel: hours + "h", midLabel: hours === 1 ? "30m" : hours / 2 + "h" };
   }, [weeklyDurations]);
 
-  const { data: skillsData } = useQuery({
-    queryKey: ["analytics", "skills", history],
-    queryFn: async () => {
-      if (!accessToken) return null;
-      const res = await apiFetch("/analytics/skills");
-      return res.json();
-    },
-    enabled: !!accessToken,
-  });
-
-  const { data: dashboardData } = useQuery({
-    queryKey: ["analytics", "dashboard", history],
-    queryFn: async () => {
-      if (!accessToken) return null;
-      const res = await apiFetch("/analytics/dashboard");
-      return res.json();
-    },
-    enabled: !!accessToken,
-  });
-
-  const { data: trendsData } = useQuery({
-    queryKey: ["analytics", "trends", history],
-    queryFn: async () => {
-      if (!accessToken) return null;
-      const res = await apiFetch("/analytics/trends?period=daily");
-      return res.json();
-    },
-    enabled: !!accessToken,
-  });
-
-
-
   useEffect(() => {
-    if (dashboardData?.success && dashboardData.data?.summary) {
-      const weakest = dashboardData.data.summary.weakestSkill?.toLowerCase();
-      if (weakest && weakest !== "n/a") {
-        setLowestMetricName(weakest);
-      }
-    }
-  }, [dashboardData]);
+    if (accessToken) void pingStreak();
+  }, [accessToken, pingStreak]);
 
-  useEffect(() => {
-    if (trendsData?.success && trendsData.data?.trends) {
-      const days = [];
-      const trendsMap = new Map(trendsData.data.trends.map((t: any) => [t.date, t.score]));
-      
-      const today = new Date();
-      for (let i = 97; i >= 0; i--) {
-        const d = new Date(today);
-        d.setDate(d.getDate() - i);
-        const dateStr = d.toISOString().split("T")[0];
-        const score = trendsMap.get(dateStr) as number | undefined | null;
-        
-        let intensity = 0;
-        if (score !== undefined && score !== null) {
-          if (score > 80) intensity = 3;
-          else if (score > 60) intensity = 2;
-          else intensity = 1;
-        }
-        days.push(intensity);
-      }
-      setActivityLog(days);
-    }
-  }, [trendsData]);
-
-  useEffect(() => {
-    if (fetchRecommendations && accessToken) {
-      fetchRecommendations();
-    }
-    if (pingStreak && accessToken) {
-      pingStreak();
-    }
-  }, [accessToken, history]);
-
-  // Fallback local recommendations if the backend API isn't populated/running yet
-  const localRecommendation = useMemo(() => {
-    const key = lowestMetricName;
-    if (key === "correctness" || key === "speed") {
-      return {
-        title: "Merge k Sorted Lists (DSA)",
-        desc: "Practice heap sorting time bounds under stress configurations.",
-        type: "DSA" as const,
-        challenge: {
-          id: "dsa-merge-k",
-          title: "Merge k Sorted Lists",
-          type: "DSA",
-          difficulty: "Hard",
-          timeLimit: 40,
-          description: "Merge k sorted linked lists and return it as one sorted list.",
-          codeTemplate: "function mergeKLists(lists: ListNode[]): ListNode | null {\n    // Write optimal O(N log k) solution\n    return null;\n}",
-          optimalCode: "function mergeKLists(lists: ListNode[]): ListNode | null {\n    // Using a Min-Heap is standard.\n    // Time Complexity: O(N log k), Space: O(k) for heap storage.\n    return null;\n}",
-          transcript: [
-            { speaker: "Interviewer", text: "We have multiple log streams that are pre-sorted by timestamp. How would you aggregate them into a single sorted stream?" },
-            { speaker: "Candidate", text: "We can use a Min-Heap containing the head elements. At each step, we pop the smallest and insert its successor.", isFiller: false },
-            { speaker: "Interviewer", text: "What's the space complexity of that?", isFiller: false },
-            { speaker: "Candidate", text: "Like, it would be, uh, O(k) space where k is the number of lists.", isFiller: true }
-          ]
-        }
-      };
-    } else if (key === "architecture") {
-      return {
-        title: "Design a Distributed Cache (System Design)",
-        desc: "Construct visual topologies, database cache invalidation models, and edge clusters.",
-        type: "System Design" as const,
-        challenge: {
-          id: "sys-design-cache",
-          title: "Distributed Cache",
-          type: "System Design",
-          difficulty: "Medium",
-          timeLimit: 45,
-          description: "Design a high-throughput cache cluster with eviction policies and consistency.",
-          codeTemplate: "// Define cache nodes and replication structure\nclass DistributedCache {\n    get(key: string): string | null {}\n    put(key: string, value: string): void {}\n}",
-          optimalCode: "// Distributed cache uses consistent hashing to assign cache keys to nodes.\n// Eviction policies include LRU/LFU. Write-through vs Write-around is detailed.\n",
-          transcript: [
-            { speaker: "Interviewer", text: "How do you handle hot spots if a single cache key receives massive traffic?" },
-            { speaker: "Candidate", text: "We can deploy read replicas for hot keys or use local cache caching inside clients.", isFiller: false },
-            { speaker: "Interviewer", text: "Excellent, how does cache invalidation fit in?", isFiller: false },
-            { speaker: "Candidate", text: "Actually, we should use, you know, write-through caches or CDC from databases.", isFiller: true }
-          ]
-        }
-      };
-    } else {
-      return {
-        title: "Tell me about a time you resolved a conflict (Behavioral)",
-        desc: "Structure stories using the STAR method (Situation, Task, Action, Result) for leadership evaluation.",
-        type: "Behavioral" as const,
-        challenge: {
-          id: "beh-conflict",
-          title: "Resolving Team Conflicts",
-          type: "Behavioral",
-          difficulty: "Easy",
-          timeLimit: 30,
-          description: "Explain a situation where you had a strong technical disagreement with a peer.",
-          codeTemplate: "# STAR Story Outline\n- Situation:\n- Task:\n- Action:\n- Result:",
-          optimalCode: "- Situation: Conflict on React SSR implementation.\n- Task: Deliver system under latency bounds.\n- Action: Set up A/B validation tests to gather empirical logs.\n- Result: Improved latency by 30% and unified team direction.",
-          transcript: [
-            { speaker: "Interviewer", text: "Can you tell me about a time you disagreed with a colleague on architectural patterns?" },
-            { speaker: "Candidate", text: "Yes, we were building SSR. I wanted caching, they didn't. I built a benchmark to show metrics.", isFiller: false },
-            { speaker: "Interviewer", text: "How did they react to the data?", isFiller: false },
-            { speaker: "Candidate", text: "Uhm, basically they agreed since the numbers were, like, very clear.", isFiller: true }
-          ]
-        }
-      };
-    }
-  }, [lowestMetricName]);
-
-
-  const { data: seriesData } = useQuery({
-    queryKey: ["questions", "sets"],
-    queryFn: async () => {
-      const res = await apiFetch("/questions/sets");
-      const data = await res.json();
-      if (res.ok && data.success) return data.data.sets;
-      return null;
-    },
-  });
+  const { data: seriesData } = useQuestionSets();
 
   const getDsaProgress = () => {
     if (!seriesData) return 0;
     const total = seriesData.set1.length + seriesData.set2.length + seriesData.set3.length;
     if (total === 0) return 0;
     
-    const completed = [...seriesData.set1, ...seriesData.set2, ...seriesData.set3].filter((q: any) => 
-      history.some((h: any) => h.id === q.id) || user?.manualCompletedQuestions?.includes(q.id)
+    const completed = [...seriesData.set1, ...seriesData.set2, ...seriesData.set3].filter((q: { id: string }) =>
+      history.some((h) => h.id === q.id) || user?.manualCompletedQuestions?.includes(q.id)
     ).length;
     
     return Math.round((completed / total) * 100);
@@ -449,7 +270,7 @@ export const DashboardHome: React.FC = () => {
               </div>
               <h4 className="text-[17px] font-bold text-white">Daily Prep Streak</h4>
             </div>
-            <p className="text-xs text-[var(--text-secondary-new)] leading-relaxed">Keep practicing daily to build solid cognitive habits under timing bounds.</p>
+            <p className="text-xs text-[var(--text-secondary-new)] leading-relaxed">Complete a practice session each day to keep your streak going.</p>
           </div>
           <div className="relative flex items-center justify-center shrink-0 w-16 h-16 z-10">
             <svg className="w-full h-full transform -rotate-90">
@@ -466,7 +287,6 @@ export const DashboardHome: React.FC = () => {
         {/* AI Coach Insight */}
         <div className="new-card lg:col-span-2 relative overflow-hidden flex flex-col justify-between">
           <div className="absolute inset-0 bg-gradient-to-br from-[#1A0B2E] via-[#1A1C29] to-[#1A1C29] z-0" />
-          <div className="absolute right-0 top-0 bottom-0 w-1/2 opacity-30 z-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]" />
           
           <div className="relative z-10 p-6 flex flex-col h-full">
             <div className="flex items-center gap-3 mb-4">
@@ -490,12 +310,9 @@ export const DashboardHome: React.FC = () => {
                 </div>
               </div>
               
-              {/* Decorative Chart Area */}
-              <div className="flex-1 max-w-[40%] flex justify-end items-end pb-2 opacity-80">
-                 <svg width="100%" height="60" viewBox="0 0 200 60" preserveAspectRatio="none">
-                    <path d="M0,50 Q10,30 20,40 T40,20 T60,45 T80,10 T100,30 T120,5 T140,25 T160,15 T180,40 T200,30" fill="none" stroke="#8B5CF6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    <circle cx="80" cy="10" r="3" fill="#8B5CF6" className="animate-pulse" />
-                 </svg>
+              {/* Practice shortcut */}
+              <div className="flex-1 max-w-[40%] flex justify-end items-end pb-2">
+                 <button type="button" className="prep-cta" onClick={() => navigate("/interview-practice")}>Start mock interview</button>
               </div>
             </div>
           </div>
@@ -513,33 +330,22 @@ export const DashboardHome: React.FC = () => {
               <Sparkles size={16} className="text-[var(--accent-purple)]" /> Core Skill Diagnostics
             </h3>
           </div>
-          <p className="text-[11px] text-[var(--text-secondary-new)] mb-2">Calculated across your practice and diagnostic logs.</p>
+          <p className="text-[11px] text-[var(--text-secondary-new)] mb-2">{history.length ? "Average scores across your completed interviews." : "Complete a mock interview to see your scores."}</p>
           
           <div className="flex-1 flex flex-col items-center justify-center my-4">
             <RadarChart metrics={averages} />
           </div>
           
-          <div className="grid grid-cols-4 gap-2 text-left mt-2">
-            <div className="flex flex-col bg-[rgba(255,255,255,0.02)] border border-[var(--surface-border-new)] rounded-lg p-2.5">
-              <span className="text-[10px] text-[var(--text-secondary-new)] mb-1">Correctness</span>
-              <span className="text-[15px] font-bold text-white mb-1">{averages.correctness}%</span>
-              <span className="text-[9px] text-emerald-400 bg-emerald-400/10 px-1.5 py-0.5 rounded w-fit">Strong</span>
-            </div>
-            <div className="flex flex-col bg-[rgba(255,255,255,0.02)] border border-[var(--surface-border-new)] rounded-lg p-2.5">
-              <span className="text-[10px] text-[var(--text-secondary-new)] mb-1">Speed</span>
-              <span className="text-[15px] font-bold text-white mb-1">{averages.speed}%</span>
-              <span className="text-[9px] text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded w-fit">Good</span>
-            </div>
-            <div className="flex flex-col bg-[rgba(255,255,255,0.02)] border border-[var(--surface-border-new)] rounded-lg p-2.5">
-              <span className="text-[10px] text-[var(--text-secondary-new)] mb-1 truncate">Architecture</span>
-              <span className="text-[15px] font-bold text-white mb-1">{averages.architecture}%</span>
-              <span className="text-[9px] text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded w-fit">Good</span>
-            </div>
-            <div className="flex flex-col bg-[rgba(255,255,255,0.02)] border border-[var(--surface-border-new)] rounded-lg p-2.5">
-              <span className="text-[10px] text-[var(--text-secondary-new)] mb-1 truncate">Communication</span>
-              <span className="text-[15px] font-bold text-white mb-1">{averages.communication}%</span>
-              <span className="text-[9px] text-emerald-400 bg-emerald-400/10 px-1.5 py-0.5 rounded w-fit">Strong</span>
-            </div>
+          <div className="grid grid-cols-2 gap-2 text-left mt-2">
+            {Object.entries(averages).map(([name, value]) => (
+              <div key={name} className="flex flex-col border border-[var(--surface-border-new)] rounded-lg p-3">
+                <span className="text-xs capitalize text-gray-400">{name}</span>
+                <strong className="text-base">{history.length || value ? value + "%" : "--"}</strong>
+                <span className="text-xs text-gray-400">
+                  {!history.length && !value ? "Not assessed" : value >= 80 ? "Strong" : value >= 60 ? "Developing" : "Needs practice"}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
 
@@ -643,10 +449,10 @@ export const DashboardHome: React.FC = () => {
             </button>
           </div>
           <div className="flex flex-col gap-4 flex-1">
-            {history && history.length > 0 && history.some((s: any) => s.overallScore !== undefined && s.overallScore !== null) ? history.filter((s: any) => s.overallScore !== undefined && s.overallScore !== null).slice(0, 3).map((session: any, i: number) => {
-              const score = session.overallScore !== undefined ? session.overallScore : (session.score !== undefined ? session.score : 0);
-              const duration = session.durationMin !== undefined ? session.durationMin : (session.duration !== undefined ? session.duration : 0);
-              const dateObj = new Date(session.createdAt || session.date);
+            {history && history.length > 0 && history.some((s) => s.overallScore !== undefined && s.overallScore !== null) ? history.filter((s) => s.overallScore !== undefined && s.overallScore !== null).slice(0, 3).map((session, i) => {
+              const score = session.overallScore ?? 0;
+              const duration = session.durationMin ?? 0;
+              const dateObj = new Date(session.date);
 
               return (
                 <div 
@@ -662,7 +468,7 @@ export const DashboardHome: React.FC = () => {
                   </div>
                   <div className="flex-1 overflow-hidden">
                     <h5 className="text-[11px] font-bold text-white truncate">
-                      {session.company || "Uploaded Resume Practice"} { ["DSA", "System Design"].includes(session.interviewType || session.role || "") ? "Technical" : (session.interviewType || session.role || "") }
+                      {session.company || "Uploaded Resume Practice"} { ["DSA", "System Design"].includes(session.type) ? "Technical" : (session.type) }
                     </h5>
                     <p className="text-[10px] text-[var(--text-secondary-new)] truncate">Score: {score}% • {duration} min</p>
                   </div>

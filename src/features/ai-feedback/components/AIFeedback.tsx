@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { apiFetch } from "../../../utils/apiFetch";
 import { 
-  Bot, Sparkles, Send, Code, Image as ImageIcon, FileText, 
+  Bot, Sparkles, Send, Code, FileText,
   Hexagon, Plus, Mic, TrendingUp, MessageSquare, MoreVertical, Edit2, Trash2, Check, X
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
@@ -40,7 +40,7 @@ export const AIFeedback: React.FC = () => {
       const data = await res.json();
       
       if (data.success && data.data) {
-        setConversations(data.data);
+        setConversations(Array.isArray(data.data) ? data.data : []);
         if (!silent && data.data.length > 0 && !conversationId) {
           setConversationId(data.data[0].id);
           setMessages(data.data[0].messages);
@@ -258,7 +258,7 @@ export const AIFeedback: React.FC = () => {
   }
 
   return (
-    <div className="flex w-full h-[calc(100vh-120px)] -mt-2 animate-fadeIn bg-transparent overflow-hidden">
+    <div className="feedback-layout flex w-full h-[calc(100vh-120px)] -mt-2 animate-fadeIn bg-transparent overflow-hidden">
       
       {/* Left Sidebar for Chat History */}
       <div className="w-64 border-r border-[var(--surface-border-new)] bg-transparent flex flex-col z-20">

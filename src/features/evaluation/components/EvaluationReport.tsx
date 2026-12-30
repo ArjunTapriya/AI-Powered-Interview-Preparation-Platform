@@ -1,3 +1,5 @@
+import { useQuery } from "@tanstack/react-query";
+import { useQuestionSets } from "../../../hooks/useQuestionSets";
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp, type InterviewSession } from "../../../store/AppContext";
@@ -5,7 +7,6 @@ import { apiFetch } from "../../../utils/apiFetch";
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { ProgressBar } from "../../../components/ui/ProgressBar";
-import { useQuery } from "@tanstack/react-query";
 import {
   Play,
   Pause,
@@ -19,62 +20,32 @@ import {
 
 export const EvaluationReport: React.FC = () => {
   const navigate = useNavigate();
-  const { currentEvaluation, currentEvaluationId, setCurrentEvaluation, setCurrentEvaluationId, history, setActiveChallenge } = useApp() as any;
+  const { currentEvaluation, currentEvaluationId, user, setCurrentEvaluationId, history, setActiveChallenge } = useApp();
 
-  const { data: seriesData } = useQuery({
-    queryKey: ["questions", "sets"],
-    queryFn: async () => {
-      const res = await apiFetch("/questions/sets");
-      const data = await res.json();
-      if (res.ok && data.success) return data.data.sets;
-      return null;
+  const { data: seriesData } = useQuestionSets();
+
+  const report = useQuery<InterviewSession>({
+    queryKey: ["report", user.email, currentEvaluationId],
+    enabled: Boolean(currentEvaluationId),
+    initialData: currentEvaluation?.id === currentEvaluationId
+      ? currentEvaluation ?? undefined
+      : history.find(item => item.id === currentEvaluationId && item.id.startsWith("practice-")),
+    queryFn: async ({ signal }) => {
+      const response = await apiFetch(`/interviews/${currentEvaluationId}/report`, { signal });
+      const result = await response.json();
+      if (!response.ok || !result.success || result.data?.session?.id !== currentEvaluationId) {
+        throw new Error("Could not load this report.");
+      }
+      return result.data.session;
     },
+    retry: 1,
   });
-
-  // All hook declarations first (Unconditional)
-  const [localSession, setLocalSession] = useState<InterviewSession | null>(currentEvaluation);
-  const [loading, setLoading] = useState(!currentEvaluation && !!currentEvaluationId);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
   const [activeDiffLine, setActiveDiffLine] = useState<number | null>(null);
-  const playInterval = useRef<any>(null);
+  const playInterval = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
-  useEffect(() => {
-    if (!currentEvaluationId) {
-      setLocalSession(null);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    apiFetch(`/interviews/${currentEvaluationId}/report`)
-      .then((res) => {
-        if (!res.ok) throw new Error("Failed to load report");
-        return res.json();
-      })
-      .then((data) => {
-        if (data.success && data.data?.session) {
-          // Provide defaults for UI rendering if any fields are missing
-          const fullSession: InterviewSession = {
-            ...data.data.session,
-            optimalCode: data.data.session.optimalCode || "function solve() {\n  // Optimal solution layout\n}",
-            codeSnippet: data.data.session.codeSnippet || "// user solution",
-            transcript: data.data.session.transcript || [
-              { speaker: "Interviewer", text: "Explain your design topology.", timestamp: "0:05" },
-              { speaker: "Candidate", text: "Uhm, basically, we scale using a cache replica.", timestamp: "0:12", isFiller: true }
-            ]
-          };
-          setLocalSession(fullSession);
-          if (setCurrentEvaluation) setCurrentEvaluation(fullSession);
-        }
-      })
-      .catch((err) => {
-        console.error("Error loading report from Supabase:", err);
-      })
-      .finally(() => setLoading(false));
-  }, [currentEvaluationId]);
-
-  // Audio Playback scrubber logic
-  const maxTimeSec = 120; // 2 mins simulation
+  const maxTimeSec = Math.max(60, (report.data?.durationMin ?? 1) * 60);
   useEffect(() => {
     if (isPlaying) {
       playInterval.current = setInterval(() => {
@@ -93,11 +64,11 @@ export const EvaluationReport: React.FC = () => {
     return () => {
       if (playInterval.current) clearInterval(playInterval.current);
     };
-  }, [isPlaying]);
+  }, [isPlaying, maxTimeSec]);
 
   // Conditional early returns (after all hooks run)
-  if (loading) {
-    return <div className="text-center py-20 text-gray-400 font-mono animate-pulse">Loading report from PostgreSQL...</div>;
+  if (report.isLoading) {
+    return <div className="text-center py-20 text-gray-400 font-mono animate-pulse">Loading your report...</div>;
   }
 
   // If no report ID is selected, show the history list representation
@@ -106,11 +77,11 @@ export const EvaluationReport: React.FC = () => {
       <div className="w-full animate-fadeIn px-4 pt-0 pb-6 text-left">
 
         <div className="grid grid-cols-1 gap-4">
-          {history && history.length > 0 && history.some((s: any) => s.overallScore !== undefined && s.overallScore !== null) ? (
-            history.filter((s: any) => s.overallScore !== undefined && s.overallScore !== null).map((session: any, idx: number) => {
-              const score = session.overallScore !== undefined ? session.overallScore : (session.score !== undefined ? session.score : 0);
-              const duration = session.durationMin !== undefined ? session.durationMin : (session.duration !== undefined ? session.duration : 0);
-              const dateStr = new Date(session.createdAt || session.date).toLocaleDateString(undefined, {
+          {history && history.length > 0 && history.some((s) => s.overallScore !== undefined && s.overallScore !== null) ? (
+            history.filter((s) => s.overallScore !== undefined && s.overallScore !== null).map((session, idx) => {
+              const score = session.overallScore ?? 0;
+              const duration = session.durationMin ?? 0;
+              const dateStr = new Date(session.date).toLocaleDateString(undefined, {
                 year: "numeric",
                 month: "long",
                 day: "numeric",
@@ -119,6 +90,13 @@ export const EvaluationReport: React.FC = () => {
               return (
                 <Card
                   key={session.id || idx}
+                  role="button" tabIndex={0}
+                  onKeyDown={event => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      event.currentTarget.click();
+                    }
+                  }}
                   onClick={() => {
                     if (setCurrentEvaluationId) setCurrentEvaluationId(session.id);
                     if (seriesData && setActiveChallenge) {
@@ -128,7 +106,7 @@ export const EvaluationReport: React.FC = () => {
                         ...(seriesData.set3 || []),
                       ];
                       const matched = allQuestions.find(
-                        (q: any) => q.title === session.company || q.id === session.company
+                        (q: { id: string; title: string }) => q.title === session.company || q.id === session.company
                       );
                       if (matched) {
                         setActiveChallenge(matched);
@@ -140,7 +118,7 @@ export const EvaluationReport: React.FC = () => {
                   <div className="space-y-2">
                     <div className="flex items-center gap-3">
                       <span className="px-2.5 py-1 rounded bg-[rgba(var(--accent-rgb),0.1)] text-[var(--accent-primary)] border border-[rgba(var(--accent-rgb),0.2)] text-[10px] font-bold uppercase tracking-wider">
-                        { ["DSA", "System Design"].includes(session.interviewType || session.type) ? "Technical" : (session.interviewType || session.type || "Practice") }
+                        { ["DSA", "System Design"].includes(session.type) ? "Technical" : (session.type || "Practice") }
                       </span>
                       <span className="text-[11px] text-gray-400 font-mono">
                         {dateStr}
@@ -184,32 +162,16 @@ export const EvaluationReport: React.FC = () => {
   }
 
   // If report ID is selected, calculate and render scorecard details
-  const foundSession = history?.find((s: any) => s.id === currentEvaluationId);
-  const session: InterviewSession = localSession || foundSession || currentEvaluation || {
-    id: "session-fallback",
-    company: "Google",
-    date: new Date().toISOString().split("T")[0],
-    type: "DSA",
-    overallScore: 71,
-    metrics: { correctness: 68, speed: 50, architecture: 75, communication: 62 },
-    durationMin: 18,
-    codeSnippet: `function twoSum(nums: number[], target: number): number[] {\n    // Brute force approach\n    for(let i=0; i<nums.length; i++) {\n        for(let j=i+1; j<nums.length; j++) {\n            if (nums[i] + nums[j] === target) {\n                return [i, j];\n            }\n        }\n    }\n    return [];\n}`,
-    optimalCode: `function twoSum(nums: number[], target: number): number[] {\n    // Optimal Hash Map approach O(N) time and O(N) space\n    const map = new Map<number, number>();\n    for (let i = 0; i < nums.length; i++) {\n        const complement = target - nums[i];\n        if (map.has(complement)) {\n            return [map.get(complement)!, i];\n        }\n        map.set(nums[i], i);\n    }\n    return [];\n}`,
-    feedbackNotes: [
-      "Brute force solution works but runs in O(N^2) time complexity.",
-      "The optimal path requires a single-pass hash map which runs in linear time.",
-      "Verbal transcripts indicate frequent pause markers ('actually', 'uhm') during critical code updates.",
-      "Identified array boundary conditions correctly during dry runs."
-    ],
-    transcript: [
-      { speaker: "Interviewer", text: "Welcome, let's explore the Two Sum problem.", timestamp: "0:00" },
-      { speaker: "Candidate", text: "I will write a nested loop to check all pairs first.", timestamp: "0:15", isFiller: false },
-      { speaker: "Interviewer", text: "What is the time complexity of that nested approach?", timestamp: "0:45", isFiller: false },
-      { speaker: "Candidate", text: "Actually, it would be O(N^2) because we iterate twice, you know, over the items.", timestamp: "0:52", isFiller: true },
-      { speaker: "Interviewer", text: "Can we reduce this to linear O(N) time?", timestamp: "1:20", isFiller: false },
-      { speaker: "Candidate", text: "Uhm, basically if we keep a Map of indices we already saw, we can do it in one pass.", timestamp: "1:35", isFiller: true }
-    ]
-  };
+  const session = report.data;
+  if (!session) {
+    return (
+      <div role="alert" className="p-8 text-center">
+        <p>Could not load this report.</p>
+        <button className="underline m-3" onClick={() => void report.refetch()}>Try again</button>
+        <button className="underline m-3" onClick={() => setCurrentEvaluationId(null)}>Back to history</button>
+      </div>
+    );
+  }
 
   const formatSec = (totalSec: number) => {
     const m = Math.floor(totalSec / 60);

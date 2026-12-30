@@ -113,6 +113,8 @@ export const InterviewPractice: React.FC = () => {
     }
   };
 
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState("");
   const [isUploading, setIsUploading] = useState(false);
 
   const processFile = async (file: File) => {
@@ -178,10 +180,13 @@ AI Summary: ${summaryText}`;
   // 2. Start Interview Session
   const handleStartInterview = async () => {
     if (!resumeText.trim()) {
-      alert("Please upload a resume or paste your resume details to begin.");
+      setStartError("Upload a PDF or paste your resume details to begin.");
       return;
     }
 
+    if (starting || isUploading) return;
+    setStarting(true);
+    setStartError("");
     // Determine difficulty based on experience level
     let difficulty = "Medium";
     if (roleLevel === "Junior") difficulty = "Easy";
@@ -196,7 +201,7 @@ AI Summary: ${summaryText}`;
         body: JSON.stringify({ resumeText, roleLevel, durationMin, category, difficulty })
       });
       const data = await res.json();
-      if (res.ok && data.success && data.data?.questions) {
+      if (res.ok && data.success && Array.isArray(data.data?.questions)) {
         if (interviewMode === "mcq") {
           generatedQuestions = data.data.questions;
         } else {
@@ -207,19 +212,12 @@ AI Summary: ${summaryText}`;
       console.error("Failed to fetch dynamic questions from Gemini API:", err);
     }
 
-    // Fallback if API fails
-    if (generatedQuestions.length === 0) {
-      if (interviewMode === "mcq") {
-        generatedQuestions = Array.from({ length: durationMin }).map((_, i) => ({
-          question: `Technical Concept Question ${i + 1} for ${roleLevel}`,
-          options: ["Option A", "Option B", "Option C", "Option D"],
-          correctAnswer: "Option A"
-        }));
-      } else {
-        generatedQuestions = Array.from({ length: durationMin }).map((_, i) =>
-          `Technical Question ${i + 1}: Based on your resume, how would you architect a scalable solution under high constraints?`
-        );
-      }
+    setStarting(false);
+    if (generatedQuestions.length === 0 || generatedQuestions.some(question => interviewMode === "mcq"
+      ? !question?.question || !Array.isArray(question.options) || !question.options.length
+      : typeof question !== "string" || !question.trim())) {
+      setStartError("Questions could not be generated. Your resume is still here. Try again.");
+      return;
     }
 
     setQuestions(generatedQuestions);
@@ -914,7 +912,8 @@ AI Summary: ${summaryText}`;
               </div>
 
               <div className="pt-4 border-t border-surface-border">
-                <Button
+                {startError && <p role="alert" className="text-sm text-rose-400 mb-3">{startError}</p>}
+                <Button loading={starting} disabled={starting || isUploading}
                   onClick={handleStartInterview}
                   variant="primary"
                   className="w-full py-3 gap-2 text-xs uppercase font-mono font-bold tracking-widest"
@@ -978,6 +977,7 @@ AI Summary: ${summaryText}`;
                     {questions[currentQuestionIdx].options.map((opt: string, i: number) => (
                       <button
                         key={i}
+                        aria-pressed={mcqSelectedOption === opt}
                         onClick={() => setMcqSelectedOption(opt)}
                         className={`p-4 text-sm rounded-lg border text-left transition-all ${mcqSelectedOption === opt
                             ? "bg-[rgba(var(--accent-rgb),0.2)] border-[var(--accent-primary)] text-white font-bold"

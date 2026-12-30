@@ -1,7 +1,8 @@
+import { useApp } from "../../../store/AppContext";
 import React, { useState } from 'react';
 import type { Resource } from '../types';
 import { ResourceCard } from './ResourceCard';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
 
 interface Props {
@@ -12,9 +13,28 @@ export const ResourceExplorer: React.FC<Props> = ({ resources }) => {
   const [activeTab, setActiveTab] = useState<string>('All');
   const [visibleCount, setVisibleCount] = useState<number>(10);
 
-  const tabs = ['All', 'Articles', 'Practice', 'Videos', 'Courses', 'Cheatsheets', 'Books', 'Roadmaps'];
+  const { user } = useApp();
+  const storageKey = "prep:saved:" + user.email;
+  const [query, setQuery] = useState("");
+  const [saved, setSaved] = useState<string[]>(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(storageKey) || "[]");
+      return Array.isArray(stored) ? stored : [];
+    } catch {
+      return [];
+    }
+  });
+  const toggle = (id: string) => {
+    const next = saved.includes(id) ? saved.filter(item => item !== id) : [...saved, id];
+    localStorage.setItem(storageKey, JSON.stringify(next));
+    setSaved(next);
+  };
+  const search = query.trim().toLowerCase();
+  const tabs = ['All', 'Saved', 'Articles', 'Practice', 'Videos', 'Courses', 'Cheatsheets', 'Books', 'Roadmaps'];
 
   const filteredResources = resources.filter(res => {
+    if (search && ![res.title, res.description, res.sourceName, ...res.tags].join(' ').toLowerCase().includes(search)) return false;
+    if (activeTab === 'Saved') return saved.includes(res.id);
     if (activeTab === 'All') return true;
     if (activeTab === 'Articles') return res.type === 'Article';
     if (activeTab === 'Practice') return res.type === 'Practice' || res.type === 'Repository';
@@ -30,11 +50,12 @@ export const ResourceExplorer: React.FC<Props> = ({ resources }) => {
 
   return (
     <div className="flex flex-col gap-6">
+      <input type="search" aria-label="Search resources" placeholder="Search topics, titles or sources" className="p-3 rounded-xl border border-surface-border bg-transparent" value={query} onChange={event => { setQuery(event.target.value); setVisibleCount(10); }} />
       <div className="flex items-center justify-between border-b border-surface-border pb-2">
-        <div className="flex items-center gap-1 overflow-x-auto custom-scrollbar-new pb-2 hide-scrollbar">
+        <div className="flex flex-wrap items-center gap-1 pb-2">
           {tabs.map(tab => (
             <button
-              key={tab}
+              key={tab} aria-pressed={activeTab === tab}
               onClick={() => { setActiveTab(tab); setVisibleCount(10); }}
               className={`px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
                 activeTab === tab 
@@ -48,10 +69,11 @@ export const ResourceExplorer: React.FC<Props> = ({ resources }) => {
         </div>
       </div>
 
+      {!filteredResources.length && <p role="status">No matching resources. Try another filter or search.</p>}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <AnimatePresence mode="popLayout">
           {displayedResources.map((res, index) => (
-            <ResourceCard key={res.id} resource={res} index={index} />
+            <ResourceCard key={res.id} resource={res} index={index} saved={saved.includes(res.id)} toggle={() => toggle(res.id)} />
           ))}
         </AnimatePresence>
       </div>

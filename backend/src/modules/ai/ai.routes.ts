@@ -1,3 +1,6 @@
+import { practiceSchema, savePracticeReport } from "./practiceReport";
+import { sendSuccess } from "../../utils/apiResponse";
+import { UnauthorizedError } from "../../utils/AppError";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
@@ -22,6 +25,18 @@ const aiEvaluationRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
+
+aiRouter.post(
+  "/practice-report",
+  authenticate,
+  aiEvaluationRateLimiter,
+  validate(practiceSchema, "body"),
+  asyncHandler(async (req, res) => {
+    if (!req.user?.userId) throw new UnauthorizedError();
+    const session = await savePracticeReport(req.user.userId, req.body);
+    sendSuccess(res, { session }, "Practice report saved", 201);
+  })
+);
 
 const evaluateInputSchema = z
   .object({

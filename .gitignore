@@ -33,3 +33,49 @@ out
 # Temporary or generated files
 ts_errors.txt
 PROJECT_ARCHITECTURE.md
+
+# Local credentials and service configuration
+.envrc
+*.pem
+*.p12
+*.pfx
+*.key
+*.jks
+*.keystore
+*.postman_environment.json
+*.postman_globals.json
+service-account*.json
+/backend/judge0.conf
+
+# Local databases, exports, and user documents
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.dump
+*.sql.gz
+uploads/
+backups/
+/backend/*.pdf
+/public/media__*.png
+/public/uploaded_media_*.png
+
+# One-off local diagnostics
+/backend/check_db.js
+/backend/test_db.js
+/backend/test-alter.ts
+/backend/test-getsets.ts
+/backend/test-grammar.ts
+
+# Test, build, and tool output
+coverage/
+playwright-report/
+test-results/
+blob-report/
+*.tsbuildinfo
+.eslintcache
+.vite/
+.cache/
+.cursor/
+Thumbs.db

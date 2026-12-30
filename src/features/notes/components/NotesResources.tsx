@@ -1,14 +1,11 @@
 import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { HeroSection } from './HeroSection';
-import { SmartSearch } from './SmartSearch';
-import { RecommendationsPanel } from './RecommendationsPanel';
 import { ResourceExplorer } from './ResourceExplorer';
 import { DSANotesSection } from './DSANotesSection';
-import { AIInsightsSidebar } from './AIInsightsSidebar';
 
 // Import Mock Data
-import { mockResources, mockRecommendations, mockDSANotes, mockInsights } from '../data/mockData';
+import { mockResources, mockDSANotes } from '../data/mockData';
 
 export const NotesResources: React.FC = () => {
   // Scroll to top on mount

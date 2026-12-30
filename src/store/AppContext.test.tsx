@@ -30,7 +30,7 @@ describe("AppContext", () => {
     );
 
     expect(screen.getByTestId("user-name").textContent).toBe("Guest");
-    expect(screen.getByTestId("streak").textContent).toBe("14"); // Fallback streak in mock
+    expect(screen.getByTestId("streak").textContent).toBe("0");
     expect(screen.getByTestId("token").textContent).toBe("No Token");
   });
 

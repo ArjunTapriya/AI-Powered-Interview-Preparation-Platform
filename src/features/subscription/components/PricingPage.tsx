@@ -39,6 +39,10 @@ export const PricingPage: React.FC = () => {
     setError("");
 
     try {
+      if (!window.Razorpay || !import.meta.env.VITE_RAZORPAY_KEY_ID) {
+        setError("Checkout is unavailable. Please try again later.");
+        return;
+      }
       // 1. Create order on backend
       const orderRes = await apiFetch("/subscriptions/create-order", {
         method: "POST",
@@ -54,10 +58,10 @@ export const PricingPage: React.FC = () => {
 
       // 2. Open Razorpay Checkout
       const options = {
-        key: import.meta.env.VITE_RAZORPAY_KEY_ID || "rzp_test_YourTestKey", // Provide fallback or make sure env has it
+        key: import.meta.env.VITE_RAZORPAY_KEY_ID,
         amount: amount,
         currency: currency,
-        name: "Interview Prep Interview Prep",
+        name: "Interview Prep",
         description: `Upgrade to ${tier} Plan`,
         order_id: order_id,
         handler: async function (response: any) {

@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Insight } from '../types';
-import { Lightbulb, TrendingUp, Compass, MessageSquare } from 'lucide-react';
+import { Compass } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 interface Props {
@@ -8,7 +8,6 @@ interface Props {
 }
 
 export const AIInsightsSidebar: React.FC<Props> = ({ insights }) => {
-  const learningInsights = insights.filter(i => i.type === 'learning');
   const suggestions = insights.filter(i => i.type === 'suggestion');
 
   return (

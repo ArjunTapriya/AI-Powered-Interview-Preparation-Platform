@@ -1,52 +1,53 @@
-const API_BASE_URL = "http://localhost:4000/api";
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "http://localhost:4000/api").replace(/\/+$/, "");
+const TOKEN_KEY = "interview_prep_token";
+export const SESSION_EXPIRED = "interview:session-expired";
+
+async function refresh(token: string): Promise<string | null> {
+  const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+    method: "POST",
+    credentials: "include",
+  });
+  if (!response.ok) {
+    if (response.status === 401 && localStorage.getItem(TOKEN_KEY) === token) {
+      localStorage.removeItem(TOKEN_KEY);
+      window.dispatchEvent(new Event(SESSION_EXPIRED));
+    }
+    return null;
+  }
+
+  const result = await response.json();
+  const next = result.data?.token?.accessToken;
+  if (!result.success || typeof next !== "string" || !next || localStorage.getItem(TOKEN_KEY) !== token) {
+    return null;
+  }
+  localStorage.setItem(TOKEN_KEY, next);
+  return next;
+}
+
+// The server rotates the cookie on every refresh. Share one request per session.
+let pending: { token: string; request: Promise<string | null> } | undefined;
 
 export async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
-  let token = localStorage.getItem("interview_prep_token");
-  
-  const headers = new Headers(options.headers || {});
-  if (token && !headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-  
-  if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
+  const headers = new Headers(options.headers);
+  const token = localStorage.getItem(TOKEN_KEY);
+  const managed = token && !headers.has("Authorization") && !/^\/auth\/(login|signup|refresh)(?:\?|$)/.test(endpoint);
+  if (managed) headers.set("Authorization", `Bearer ${token}`);
+  if (typeof options.body === "string" && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
+  const send = () => fetch(API_BASE_URL + endpoint, { credentials: "include", ...options, headers });
+  const response = await send();
+  if (!managed || response.status !== 401 || options.signal?.aborted ||
+      localStorage.getItem(TOKEN_KEY) !== token) return response;
 
-  let response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
-    headers,
-  });
-
-  // Handle 401 Unauthorized - Attempt token refresh
-  if (response.status === 401) {
-    try {
-      const refreshResponse = await fetch(`${API_BASE_URL}/auth/refresh`, {
-        method: "POST",
-      });
-
-      if (refreshResponse.ok) {
-        const refreshData = await refreshResponse.json();
-        if (refreshData.success && refreshData.data?.accessToken) {
-          // Update token in localStorage
-          token = refreshData.data.accessToken;
-          localStorage.setItem("interview_prep_token", token as string);
-
-          // Retry original request
-          headers.set("Authorization", `Bearer ${token}`);
-          response = await fetch(`${API_BASE_URL}${endpoint}`, {
-            ...options,
-            headers,
-          });
-        }
-      } else {
-        // Refresh failed, clear token and let the application handle logout via state
-        localStorage.removeItem("interview_prep_token");
-      }
-    } catch (error) {
-      console.error("Token refresh failed:", error);
-      localStorage.removeItem("interview_prep_token");
-    }
+  if (!pending || pending.token !== token) {
+    const request = refresh(token).finally(() => {
+      if (pending?.request === request) pending = undefined;
+    });
+    pending = { token, request };
   }
-
-  return response;
+  const next = await pending.request;
+  if (!next || localStorage.getItem(TOKEN_KEY) !== next) return response;
+  headers.set("Authorization", `Bearer ${next}`);
+  return send();
 }

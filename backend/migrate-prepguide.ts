@@ -1,6 +1,9 @@
 import { Client } from 'pg';
 
-const connectionString = "postgresql://postgres.fycbavumuhfzunnznwbl:Arjun%402006Arjun%4020061A1@aws-1-ap-southeast-2.pooler.supabase.com:6543/postgres?pgbouncer=true";
+import "dotenv/config";
+
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) throw new Error("DATABASE_URL is required");
 
 async function run() {
   const client = new Client({

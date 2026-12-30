@@ -149,10 +149,12 @@ export const PracticeWorkspace: React.FC = () => {
     setHistory,
     activePersona,
     stressActive,
-    setStreak,
+    setCurrentEvaluationId,
+    user,
     themeAccent,
     accessToken,
-    updateRoadmapProgress
+    updateRoadmapProgress,
+    toggleManualQuestion
   } = useApp();
 
   // If no challenge loaded, provide a fallback DSA one
@@ -182,6 +184,11 @@ export const PracticeWorkspace: React.FC = () => {
   const [consoleOutput, setConsoleOutput] = useState<string[]>([]);
   const [isCompiling, setIsCompiling] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [submission, setSubmission] = useState<{
+    code: string; language: string; passed: number; total: number;
+  } | null>(null);
   const [stdin, setStdin] = useState("");
   const [showStdin, setShowStdin] = useState(false);
   const [language, setLanguage] = useState("javascript");
@@ -192,7 +199,7 @@ export const PracticeWorkspace: React.FC = () => {
   const [chatLog, setChatLog] = useState<{ speaker: string; text: string; time: string }[]>([
     {
       speaker: "Interviewer",
-      text: `Hello, Arjun. I'm your interviewer today. Let's look at "${challenge.title}". Please explain your approach as you write the code.`,
+      text: `Hello, ${user.name}. I'm your interviewer today. Let's look at "${challenge.title}". Please explain your approach as you write the code.`,
       time: "0:00"
     }
   ]);
@@ -200,7 +207,8 @@ export const PracticeWorkspace: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [drawTool, setDrawTool] = useState<"pen" | "rect" | "arrow" | "text" | "eraser">("pen");
   const [drawColor, setDrawColor] = useState("#06B6D4");
-  const [isDrawing, setIsDrawing] = useState(false);
+  const drawing = useRef(false);
+  const [details, setDetails] = useState<"topics" | "companion" | null>(null);
   const drawStart = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
@@ -209,7 +217,12 @@ export const PracticeWorkspace: React.FC = () => {
       blue: "#3B82F6",
       purple: "#8B5CF6",
       emerald: "#10B981",
-      rose: "#F43F5E"
+      rose: "#F43F5E",
+      orange: "#F97316",
+      coral: "#FF6B00",
+      amber: "#F59E0B",
+      rust: "#C2410C",
+      sunset: "#F43F5E"
     };
     setDrawColor(defaultColors[themeAccent]);
   }, [themeAccent]);
@@ -291,7 +304,7 @@ export const PracticeWorkspace: React.FC = () => {
 
   const handleLanguageChange = (newLang: string) => {
     setCodeMap((prev) => ({ ...prev, [language]: code }));
-    if (codeMap[newLang]) {
+    if (Object.hasOwn(codeMap, newLang)) {
       setCode(codeMap[newLang]);
     } else {
       const template = getStarterCode(challenge.title, newLang, challenge.codeTemplate || "");
@@ -307,6 +320,7 @@ export const PracticeWorkspace: React.FC = () => {
       setConsoleOutput(["Please sign in to execute code in the compiler."]);
       return;
     }
+    setShowStdin(false);
     setIsCompiling(true);
     setConsoleOutput(["Compiling files and running code in the Judge0 sandbox..."]);
 
@@ -371,6 +385,7 @@ export const PracticeWorkspace: React.FC = () => {
       setConsoleOutput(["Please sign in to submit your solution."]);
       return;
     }
+    setShowStdin(false);
     setIsSubmitting(true);
     setConsoleOutput(["Running test cases and validating overall solution constraints..."]);
 
@@ -388,6 +403,7 @@ export const PracticeWorkspace: React.FC = () => {
 
       if (response.ok && data.success) {
         const result = data.data;
+        setSubmission({ code, language, passed: result.passedTests, total: result.totalTests });
         const outputLines = [
           `Submission Status: ${result.status}`,
           `Passed Tests: ${result.passedTests} / ${result.totalTests}`,
@@ -435,19 +451,21 @@ export const PracticeWorkspace: React.FC = () => {
   };
 
   // Canvas Mouse drawing utilities
-  const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const getCanvasCoords = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
     return {
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
+      x: (e.clientX - rect.left) * canvas.width / rect.width,
+      y: (e.clientY - rect.top) * canvas.height / rect.height,
     };
   };
 
-  const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleCanvasMouseDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const coords = getCanvasCoords(e);
-    setIsDrawing(true);
+    if (!e.isPrimary) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drawing.current = true;
     drawStart.current = coords;
 
     const ctx = canvasRef.current?.getContext("2d");
@@ -462,8 +480,8 @@ export const PracticeWorkspace: React.FC = () => {
     }
   };
 
-  const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!isDrawing) return;
+  const handleCanvasMouseMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drawing.current || !e.isPrimary) return;
     const coords = getCanvasCoords(e);
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
@@ -473,15 +491,17 @@ export const PracticeWorkspace: React.FC = () => {
       ctx.lineTo(coords.x, coords.y);
       ctx.stroke();
     } else if (drawTool === "eraser") {
-      ctx.strokeStyle = "#0D0D11"; // Eraser uses background color
+      ctx.save();
+      ctx.globalCompositeOperation = "destination-out";
       ctx.lineTo(coords.x, coords.y);
       ctx.stroke();
+      ctx.restore();
     }
   };
 
-  const handleCanvasMouseUp = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!isDrawing) return;
-    setIsDrawing(false);
+  const handleCanvasMouseUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drawing.current || !e.isPrimary) return;
+    drawing.current = false;
     const coords = getCanvasCoords(e);
     const ctx = canvasRef.current?.getContext("2d");
     if (!ctx) return;
@@ -543,42 +563,43 @@ export const PracticeWorkspace: React.FC = () => {
     ]);
   };
 
-  // Submit interview
-  const handleSubmitInterview = () => {
-    // Generate post session analysis
-    const overallScore = Math.floor(Math.random() * 20) + 65; // 65-85 score
-    const correctness = Math.floor(Math.random() * 25) + 65;
-    const speed = Math.floor(Math.random() * 30) + 55;
-    const architecture = Math.floor(Math.random() * 20) + 70;
-    const communication = Math.floor(Math.random() * 25) + 60;
+  const handleSubmitInterview = async () => {
+    if (saving || isSubmitting) return;
+    setSaving(true);
+    setSaveError("");
+    const tests = submission && submission.code === code && submission.language === language && submission.total > 0
+      ? { passed: submission.passed, total: submission.total } : undefined;
+    let session: InterviewSession;
+    try {
+      const response = await apiFetch("/ai/practice-report", {
+        method: "POST",
+        body: JSON.stringify({
+          type: challenge.type || "DSA",
+          company: challenge.title.trim().slice(0, 100),
+          description: challenge.description || "",
+          durationMin: Math.max(1, Math.ceil((challenge.timeLimit * 60 - timeLeft) / 60)),
+          codeSnippet: code || "",
+          language,
+          tests,
+          optimalCode: challenge.optimalCode || undefined,
+          transcript: chatLog.filter(entry => entry.speaker !== "System" && !entry.text.startsWith("Wait..."))
+            .map(entry => ({
+              speaker: entry.speaker === "Candidate" ? "Candidate" : "Interviewer",
+              text: entry.text, timestamp: entry.time,
+            })),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success || !result.data?.session?.id) {
+        throw new Error(result.error?.message || result.message || "Could not save your report. Please retry.");
+      }
+      session = result.data.session;
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Could not save your report. Please retry.");
+      setSaving(false);
+      return;
+    }
 
-    // Build evaluations session model
-    const newSession: InterviewSession = {
-      id: `session-user-${Date.now()}`,
-      company: challenge.title,
-      date: new Date().toISOString().split("T")[0],
-      type: challenge.type,
-      overallScore,
-      durationMin: Math.round((challenge.timeLimit * 60 - timeLeft) / 60),
-      metrics: { correctness, speed, architecture, communication },
-      codeSnippet: code,
-      optimalCode: challenge.optimalCode,
-      feedbackNotes: [
-        "Good algorithm structure, but could optimize loop indexes.",
-        "Demonstrated solid knowledge of system edge constraints.",
-        "Avoid using filler words like 'actually' or 'like' repeatedly when answering follow ups."
-      ],
-      transcript: [
-        { speaker: "Interviewer", text: "Welcome. Let's look at the challenge.", timestamp: "0:00" },
-        { speaker: "Candidate", text: "Sure, let me implement the brute force solution first.", timestamp: "0:15", isFiller: false },
-        { speaker: "Interviewer", text: "Can you optimize this to linear time complexity?", timestamp: "1:20", isFiller: false },
-        { speaker: "Candidate", text: "Yes, actually, if we use a hash map, we can get O(N) lookup.", timestamp: "1:40", isFiller: true },
-        { speaker: "Interviewer", text: "How does distributed concurrency affect this state map?", timestamp: "3:40", isFiller: false },
-        { speaker: "Candidate", text: "Uhm, we'd, like, need locks or distributed sharding queues.", timestamp: "4:05", isFiller: true }
-      ]
-    };
-
-    // Map challenge.id to roadmap nodeId
     const challengeToNodeMap: Record<string, string> = {
       "dsa-recurse": "dsa-basics",
       "sys-net": "sys-design-basics",
@@ -588,46 +609,25 @@ export const PracticeWorkspace: React.FC = () => {
       "sys-rate-limiter": "sys-design-advanced",
       "star-conflict": "star-behavioral",
     };
-
     const nodeId = challengeToNodeMap[challenge.id];
-    if (nodeId) {
-      updateRoadmapProgress(nodeId, true);
+    if (nodeId) void updateRoadmapProgress(nodeId, true);
+    if (activeChallenge?.id && tests && tests.passed === tests.total) {
+      void toggleManualQuestion(activeChallenge.id, true);
     }
-
-    // Submit to backend if logged in
-    if (accessToken) {
-      apiFetch("/interviews", {
-        method: "POST",
-        body: JSON.stringify(newSession),
-      })
-        .then(res => res.json())
-        .then(data => {
-          if (data.success) {
-            setHistory(prev => [data.data.session, ...prev]);
-          } else {
-            setHistory(prev => [newSession, ...prev]);
-          }
-        })
-        .catch(err => {
-          console.error("Failed to post session", err);
-          setHistory(prev => [newSession, ...prev]);
-        });
-    } else {
-      setHistory((prev) => [newSession, ...prev]);
-    }
-
-    setStreak((prev) => prev + 1);
-    setCurrentEvaluation(newSession);
+    setHistory(previous => [session, ...previous.filter(item => item.id !== session.id)]);
+    setCurrentEvaluation(session);
+    setCurrentEvaluationId(session.id);
     navigate("/evaluation");
   };
 
   return (
     <div className="flex flex-col space-y-6 w-full pb-10">
+      {saveError && <p role="alert" className="text-rose-400">{saveError}</p>}
       {/* Top action status panel */}
       <div className="flex items-center justify-between px-6 py-4 border border-surface-border bg-surface-solid/40 rounded-xl shrink-0 shadow-lg">
         <div>
           <span className="text-xs font-mono tracking-widest text-[var(--accent-primary)] uppercase font-semibold">
-            Active Prep Room • {challenge.type} Loop
+            Active Prep Room • {challenge.type || "DSA"} Loop
           </span>
           <h2 className="text-sm font-bold text-white m-0 text-left">{challenge.title}</h2>
         </div>
@@ -640,7 +640,8 @@ export const PracticeWorkspace: React.FC = () => {
             </span>
           </div>
 
-          <Button variant="danger" size="sm" onClick={handleSubmitInterview} className="gap-1.5">
+          <span className="text-xs text-gray-400">Gemini reviews your code, chat and test results on finish.</span>
+          <Button variant="danger" size="sm" disabled={saving || isSubmitting} loading={saving} onClick={handleSubmitInterview} className="gap-1.5">
             <CheckCircle size={15} /> Finish & Evaluate
           </Button>
         </div>
@@ -673,7 +674,7 @@ export const PracticeWorkspace: React.FC = () => {
 
           {/* Left panel body scroll */}
           <div className="flex-grow overflow-y-auto bg-[#18181b] custom-scrollbar p-6">
-            {leftTab === "instructions" ? (
+            <div hidden={leftTab !== "instructions"}>
               <div className="space-y-6 text-left text-gray-200 font-sans text-sm antialiased select-text">
                 {/* Title and Difficulty Badges */}
                 <div className="space-y-4 pb-4 border-b border-white/5">
@@ -693,7 +694,7 @@ export const PracticeWorkspace: React.FC = () => {
                     </span>
 
                     {/* Topics Badge */}
-                    <button className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-gray-300 hover:text-white hover:bg-white/10 transition-colors">
+                    <button aria-expanded={details === "topics"} onClick={() => setDetails(details === "topics" ? null : "topics")} className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-gray-300 hover:text-white hover:bg-white/10 transition-colors">
                       <svg className="w-3 h-3 fill-current" viewBox="0 0 24 24">
                         <path d="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 8.25c-.97 0-1.75-.78-1.75-1.75s.78-1.75 1.75-1.75 1.75.78 1.75 1.75-.78 1.75-1.75 1.75z" />
                       </svg>
@@ -701,13 +702,15 @@ export const PracticeWorkspace: React.FC = () => {
                     </button>
 
                     {/* Companion Badge */}
-                    <button className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 hover:bg-cyan-500/20 transition-colors">
+                    <button aria-expanded={details === "companion"} onClick={() => setDetails(details === "companion" ? null : "companion")} className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 hover:bg-cyan-500/20 transition-colors">
                       <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
                       Companion
                     </button>
                   </div>
                 </div>
 
+                {details === "topics" && <p>Topics: {challenge.tags?.join?.(", ") || challenge.type || "DSA"}</p>}
+                {details === "companion" && <p>Your interviewer is {activePersona}. Use Hint, Debug or Complexity below the editor to ask for help.</p>}
                 {/* Problem Statement */}
                 <div className="text-[14px] text-gray-300 leading-relaxed font-normal whitespace-pre-wrap">
                   {parsed.description}
@@ -766,7 +769,7 @@ export const PracticeWorkspace: React.FC = () => {
                   <ul className="text-xs text-gray-500 space-y-2 leading-relaxed">
                     <li className="flex items-start gap-2">
                       <span className="text-cyan-500 font-bold">•</span>
-                      Toggle microphone to capture verbal explanations while coding.
+                      Use the canvas to sketch your approach before coding.
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="text-cyan-500 font-bold">•</span>
@@ -775,11 +778,12 @@ export const PracticeWorkspace: React.FC = () => {
                   </ul>
                 </div>
               </div>
-            ) : (
+            </div>
+            <div hidden={leftTab !== "whiteboard"}>
               <div className="flex flex-col h-full space-y-4">
                 {/* Canvas toolbar */}
                 <div className="flex flex-wrap items-center gap-1.5 p-2 bg-surface-solid/40 border border-surface-border rounded-lg justify-between">
-                  <div className="flex gap-1">
+                  <div className="flex flex-wrap gap-1">
                     {[
                       { id: "pen", label: "Pen" },
                       { id: "rect", label: "Rect" },
@@ -788,8 +792,8 @@ export const PracticeWorkspace: React.FC = () => {
                       { id: "eraser", label: "Eraser" },
                     ].map((tool) => (
                       <button
-                        key={tool.id}
-                        onClick={() => setDrawTool(tool.id as any)}
+                        key={tool.id} aria-pressed={drawTool === tool.id}
+                        onClick={() => setDrawTool(tool.id as typeof drawTool)}
                         className={`px-2.5 py-1 rounded text-xs font-mono font-semibold transition-all ${drawTool === tool.id
                             ? "bg-cyan-500 text-white"
                             : "bg-white/5 text-gray-400 hover:text-white"
@@ -802,7 +806,7 @@ export const PracticeWorkspace: React.FC = () => {
                   <div className="flex gap-1.5 items-center">
                     {["#06B6D4", "#3B82F6", "#8B5CF6", "#10B981"].map((color) => (
                       <button
-                        key={color}
+                        key={color} aria-label={`Ink ${color}`} aria-pressed={drawColor === color}
                         onClick={() => setDrawColor(color)}
                         className={`w-4 h-4 rounded-full border border-white/10 ${drawColor === color ? "ring-2 ring-cyan-500" : ""
                           }`}
@@ -824,16 +828,18 @@ export const PracticeWorkspace: React.FC = () => {
                   ref={canvasRef}
                   width="400"
                   height="450"
-                  onMouseDown={handleCanvasMouseDown}
-                  onMouseMove={handleCanvasMouseMove}
-                  onMouseUp={handleCanvasMouseUp}
+                  aria-label="System design whiteboard" style={{ touchAction: "none" }}
+                  onPointerDown={handleCanvasMouseDown}
+                  onPointerMove={handleCanvasMouseMove}
+                  onPointerUp={handleCanvasMouseUp}
+                  onPointerCancel={() => { drawing.current = false; }}
                   className="w-full bg-[#0D0D11] border border-surface-border rounded-lg cursor-crosshair h-[400px] overflow-hidden"
                 />
                 <span className="text-[10px] text-gray-600 font-mono text-center">
-                  Drag pen to draw. Click shapes/text, then drag canvas nodes to complete drawings.
+                  Drag to draw a line or shape. Choose Text and tap to add a label.
                 </span>
               </div>
-            )}
+            </div>
           </div>
         </div>
 
@@ -844,7 +850,7 @@ export const PracticeWorkspace: React.FC = () => {
             <span className="text-xs font-mono text-[var(--accent-primary)] flex items-center gap-1.5">
               <FileText size={14} /> {language === "javascript" ? "editor.js" : language === "python" ? "editor.py" : language === "cpp" ? "editor.cpp" : "Solution.java"}
             </span>
-            <select
+            <select aria-label="Programming language"
               value={language}
               onChange={(e) => handleLanguageChange(e.target.value)}
               className="bg-black/40 border border-surface-border text-gray-300 text-xs rounded px-2 py-0.5 outline-none font-mono focus:border-[var(--accent-primary)]"
@@ -867,7 +873,7 @@ export const PracticeWorkspace: React.FC = () => {
               ))}
             </div>
             {/* Input area */}
-            <textarea
+            <textarea aria-label="Code editor"
               value={code}
               onChange={(e) => setCode(e.target.value)}
               className="flex-grow p-4 bg-transparent outline-none border-none resize-none font-mono text-xs text-gray-100/90 leading-5 overflow-y-auto"
@@ -1036,28 +1042,28 @@ export const PracticeWorkspace: React.FC = () => {
                 onClick={() => {
                   setChatLog((prev) => [
                     ...prev, 
-                    { speaker: "Candidate", text: "I need a hint...", time: formatTime(timeLeft) },
-                    { speaker: `Interviewer (${activePersona})`, text: "Wait................", time: formatTime(timeLeft) }
+                    { speaker: "Candidate", text: "I need a hint...", time: formatTime(challenge.timeLimit * 60 - timeLeft) },
+                    { speaker: `Interviewer (${activePersona})`, text: "Wait................", time: formatTime(challenge.timeLimit * 60 - timeLeft) }
                   ]);
                   (async () => {
                     try {
                       const res = await apiFetch(`/mentor/hint`, {
                         method: 'POST',
-                        body: JSON.stringify({ interviewSessionId: "active-session", questionId: challenge.id, currentCode: codeMap[language] || code, message: "I need a hint" })
+                        body: JSON.stringify({ interviewSessionId: "active-session", questionId: challenge.id, currentCode: code, message: "I need a hint" })
                       });
                       const data = await res.json();
                       if (data.success) {
                         setChatLog((prev) => {
                           const newLog = [...prev];
                           if (newLog[newLog.length - 1]?.text === "Wait................") newLog.pop();
-                          return [...newLog, { speaker: `Interviewer (${activePersona})`, text: data.data.response, time: formatTime(timeLeft) }];
+                          return [...newLog, { speaker: `Interviewer (${activePersona})`, text: data.data.response, time: formatTime(challenge.timeLimit * 60 - timeLeft) }];
                         });
                       }
                     } catch (e) {
                       setChatLog((prev) => {
                         const newLog = [...prev];
                         if (newLog[newLog.length - 1]?.text === "Wait................") newLog.pop();
-                        return [...newLog, { speaker: 'System', text: 'Network Error', time: formatTime(timeLeft) }];
+                        return [...newLog, { speaker: 'System', text: 'Network Error', time: formatTime(challenge.timeLimit * 60 - timeLeft) }];
                       });
                     }
                   })();
@@ -1070,28 +1076,28 @@ export const PracticeWorkspace: React.FC = () => {
                 onClick={() => {
                   setChatLog((prev) => [
                     ...prev, 
-                    { speaker: "Candidate", text: "Can you debug this?", time: formatTime(timeLeft) },
-                    { speaker: `Interviewer (${activePersona})`, text: "Wait................", time: formatTime(timeLeft) }
+                    { speaker: "Candidate", text: "Can you debug this?", time: formatTime(challenge.timeLimit * 60 - timeLeft) },
+                    { speaker: `Interviewer (${activePersona})`, text: "Wait................", time: formatTime(challenge.timeLimit * 60 - timeLeft) }
                   ]);
                   (async () => {
                     try {
                       const res = await apiFetch(`/mentor/debug`, {
                         method: 'POST',
-                        body: JSON.stringify({ interviewSessionId: "active-session", questionId: challenge.id, currentCode: codeMap[language] || code, message: "Debug" })
+                        body: JSON.stringify({ interviewSessionId: "active-session", questionId: challenge.id, currentCode: code, message: "Debug" })
                       });
                       const data = await res.json();
                       if (data.success) {
                         setChatLog((prev) => {
                           const newLog = [...prev];
                           if (newLog[newLog.length - 1]?.text === "Wait................") newLog.pop();
-                          return [...newLog, { speaker: `Interviewer (${activePersona})`, text: data.data.response, time: formatTime(timeLeft) }];
+                          return [...newLog, { speaker: `Interviewer (${activePersona})`, text: data.data.response, time: formatTime(challenge.timeLimit * 60 - timeLeft) }];
                         });
                       }
                     } catch (e) {
                       setChatLog((prev) => {
                         const newLog = [...prev];
                         if (newLog[newLog.length - 1]?.text === "Wait................") newLog.pop();
-                        return [...newLog, { speaker: 'System', text: 'Network Error', time: formatTime(timeLeft) }];
+                        return [...newLog, { speaker: 'System', text: 'Network Error', time: formatTime(challenge.timeLimit * 60 - timeLeft) }];
                       });
                     }
                   })();
@@ -1104,28 +1110,28 @@ export const PracticeWorkspace: React.FC = () => {
                 onClick={() => {
                   setChatLog((prev) => [
                     ...prev, 
-                    { speaker: "Candidate", text: "Analyze complexity", time: formatTime(timeLeft) },
-                    { speaker: `Interviewer (${activePersona})`, text: "Wait................", time: formatTime(timeLeft) }
+                    { speaker: "Candidate", text: "Analyze complexity", time: formatTime(challenge.timeLimit * 60 - timeLeft) },
+                    { speaker: `Interviewer (${activePersona})`, text: "Wait................", time: formatTime(challenge.timeLimit * 60 - timeLeft) }
                   ]);
                   (async () => {
                     try {
                       const res = await apiFetch(`/mentor/complexity`, {
                         method: 'POST',
-                        body: JSON.stringify({ interviewSessionId: "active-session", questionId: challenge.id, currentCode: codeMap[language] || code, message: "Complexity" })
+                        body: JSON.stringify({ interviewSessionId: "active-session", questionId: challenge.id, currentCode: code, message: "Complexity" })
                       });
                       const data = await res.json();
                       if (data.success) {
                         setChatLog((prev) => {
                           const newLog = [...prev];
                           if (newLog[newLog.length - 1]?.text === "Wait................") newLog.pop();
-                          return [...newLog, { speaker: `Interviewer (${activePersona})`, text: data.data.response, time: formatTime(timeLeft) }];
+                          return [...newLog, { speaker: `Interviewer (${activePersona})`, text: data.data.response, time: formatTime(challenge.timeLimit * 60 - timeLeft) }];
                         });
                       }
                     } catch (e) {
                       setChatLog((prev) => {
                         const newLog = [...prev];
                         if (newLog[newLog.length - 1]?.text === "Wait................") newLog.pop();
-                        return [...newLog, { speaker: 'System', text: 'Network Error', time: formatTime(timeLeft) }];
+                        return [...newLog, { speaker: 'System', text: 'Network Error', time: formatTime(challenge.timeLimit * 60 - timeLeft) }];
                       });
                     }
                   })();

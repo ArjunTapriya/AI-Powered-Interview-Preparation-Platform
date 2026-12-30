@@ -57,8 +57,8 @@ const swaggerDefinition = {
         type: "object",
         properties: {
           id: { type: "string", format: "uuid" },
-          name: { type: "string", example: "Arjun Tapriya" },
-          email: { type: "string", format: "email", example: "arjun@example.com" },
+          name: { type: "string", example: "Sam Taylor" },
+          email: { type: "string", format: "email", example: "sam@example.test" },
           isLoggedIn: { type: "boolean", example: true },
           targetCompany: { type: "string", example: "" },
           roleDepth: {

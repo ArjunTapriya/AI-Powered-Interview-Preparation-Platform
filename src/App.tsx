@@ -6,65 +6,29 @@ import { Sidebar } from "./components/Sidebar";
 import { TopHeader } from "./components/TopHeader";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { LandingPage } from "./components/LandingPage";
-import { AuthLayout } from "./features/auth/components/AuthLayout";
-import { OnboardingFlow } from "./features/auth/components/OnboardingFlow";
-import { DashboardHome } from "./features/dashboard/components/DashboardHome";
-import { PracticeWorkspace } from "./features/workspace/components/PracticeWorkspace";
-import { EvaluationReport } from "./features/evaluation/components/EvaluationReport";
-import { RoadmapTree } from "./features/roadmap/components/RoadmapTree";
-import { InterviewPractice } from "./features/interview/components/InterviewPractice";
-import { ResumeUpload } from "./features/resume/components/ResumeUpload";
-import { AIFeedback } from "./features/ai-feedback/components/AIFeedback";
-import { NotesResources } from "./features/notes/components/NotesResources";
-import { PricingPage } from "./features/subscription/components/PricingPage";
-import { QuestionSeriesPage } from "./features/dashboard/components/QuestionSeriesPage";
+const AuthLayout = React.lazy(() => import("./features/auth/components/AuthLayout").then(module => ({ default: module.AuthLayout })));
+const OnboardingFlow = React.lazy(() => import("./features/auth/components/OnboardingFlow").then(module => ({ default: module.OnboardingFlow })));
+const DashboardHome = React.lazy(() => import("./features/dashboard/components/DashboardHome").then(module => ({ default: module.DashboardHome })));
+const PracticeWorkspace = React.lazy(() => import("./features/workspace/components/PracticeWorkspace").then(module => ({ default: module.PracticeWorkspace })));
+const EvaluationReport = React.lazy(() => import("./features/evaluation/components/EvaluationReport").then(module => ({ default: module.EvaluationReport })));
+const RoadmapTree = React.lazy(() => import("./features/roadmap/components/RoadmapTree").then(module => ({ default: module.RoadmapTree })));
+const InterviewPractice = React.lazy(() => import("./features/interview/components/InterviewPractice").then(module => ({ default: module.InterviewPractice })));
+const ResumeUpload = React.lazy(() => import("./features/resume/components/ResumeUpload").then(module => ({ default: module.ResumeUpload })));
+const AIFeedback = React.lazy(() => import("./features/ai-feedback/components/AIFeedback").then(module => ({ default: module.AIFeedback })));
+const NotesResources = React.lazy(() => import("./features/notes/components/NotesResources").then(module => ({ default: module.NotesResources })));
+const PricingPage = React.lazy(() => import("./features/subscription/components/PricingPage").then(module => ({ default: module.PricingPage })));
+const QuestionSeriesPage = React.lazy(() => import("./features/dashboard/components/QuestionSeriesPage").then(module => ({ default: module.QuestionSeriesPage })));
 
 /* ── Global grain overlay (cosmetic film-grain texture) ── */
 const GrainOverlay: React.FC = () => (
   <div className="page-grain" aria-hidden="true" />
 );
 
-/* ── Global cursor spotlight that follows mouse across the whole app ── */
-const CursorSpotlight: React.FC = () => {
-  const [pos, setPos] = React.useState({ x: -200, y: -200 });
-
-  React.useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      setPos({ x: e.clientX, y: e.clientY });
-
-      // Update CSS custom properties on all cursor-reactive cards
-      const cards = document.querySelectorAll<HTMLElement>(
-        ".new-card, .cursor-glow-card"
-      );
-      cards.forEach((card) => {
-        const rect = card.getBoundingClientRect();
-        const x = ((e.clientX - rect.left) / rect.width) * 100;
-        const y = ((e.clientY - rect.top) / rect.height) * 100;
-        card.style.setProperty("--mouse-x", `${x}%`);
-        card.style.setProperty("--mouse-y", `${y}%`);
-      });
-    };
-    window.addEventListener("mousemove", handler, { passive: true });
-    return () => window.removeEventListener("mousemove", handler);
-  }, []);
-
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-[9998] transition-opacity duration-300"
-      style={{
-        background: `radial-gradient(350px circle at ${pos.x}px ${pos.y}px,
-          rgba(249,115,22,0.04) 0%,
-          rgba(139,92,246,0.02) 40%,
-          transparent 65%)`,
-      }}
-    />
-  );
-};
-
 const AppContent: React.FC = () => {
   const location = useLocation();
-  const { themeMode, themeAccent } = useApp() as any;
+  const { themeMode, themeAccent } = useApp();
+  const scroll = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => { scroll.current?.scrollTo(0, 0); }, [location.pathname]);
   const isPublicRoute = ["/", "/auth", "/onboarding"].includes(location.pathname);
 
   React.useEffect(() => {
@@ -83,7 +47,7 @@ const AppContent: React.FC = () => {
     return (
       <div className="min-h-screen bg-background text-gray-100 flex flex-col font-sans">
         <GrainOverlay />
-        <CursorSpotlight />
+
         <main className="flex-grow">
           <AnimatePresence mode="wait">
             <motion.div
@@ -94,12 +58,16 @@ const AppContent: React.FC = () => {
               transition={{ duration: 0.3, ease: "easeOut" }}
               className="h-full"
             >
-              <Routes location={location}>
-                <Route path="/" element={<LandingPage />} />
-                <Route path="/auth" element={<AuthLayout />} />
-                <Route path="/onboarding" element={<OnboardingFlow />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
+              <React.Suspense fallback={<div role="status" className="p-8 text-center">Loading...</div>}>
+                <Routes location={location}>
+                  <Route path="/" element={<LandingPage />} />
+                  <Route path="/auth" element={<AuthLayout />} />
+                  <Route element={<ProtectedRoute />}>
+                    <Route path="/onboarding" element={<OnboardingFlow />} />
+                  </Route>
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </React.Suspense>
             </motion.div>
           </AnimatePresence>
         </main>
@@ -108,13 +76,13 @@ const AppContent: React.FC = () => {
   }
 
   return (
-    <div className="flex h-screen bg-background text-gray-100 font-sans overflow-hidden">
+    <div className="prep-shell flex h-screen bg-background text-gray-100 font-sans overflow-hidden">
       <GrainOverlay />
-      <CursorSpotlight />
+
       <Sidebar />
-      <div className="flex-1 flex flex-col overflow-y-auto custom-scrollbar-new">
+      <div ref={scroll} className="prep-scroll min-w-0 flex-1 flex flex-col overflow-y-auto custom-scrollbar-new">
         <TopHeader />
-        <main className="flex-1 px-8 pb-10">
+        <main data-screen={location.pathname.split("/")[1]} className="prep-content flex-1 px-8 pb-10">
           <AnimatePresence mode="wait">
             <motion.div
               key={location.pathname}
@@ -124,21 +92,23 @@ const AppContent: React.FC = () => {
               transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
               className="min-h-full flex flex-col"
             >
-              <Routes location={location}>
-                <Route path="/pricing" element={<PricingPage />} />
-                <Route element={<ProtectedRoute />}>
-                  <Route path="/dashboard" element={<DashboardHome />} />
-                  <Route path="/workspace" element={<PracticeWorkspace />} />
-                  <Route path="/evaluation" element={<EvaluationReport />} />
-                  <Route path="/roadmap" element={<RoadmapTree />} />
-                  <Route path="/interview-practice" element={<InterviewPractice />} />
-                  <Route path="/ai-feedback" element={<AIFeedback />} />
-                  <Route path="/notes" element={<NotesResources />} />
-                  <Route path="/resume" element={<ResumeUpload />} />
-                  <Route path="/series/:seriesId" element={<QuestionSeriesPage />} />
-                </Route>
-                <Route path="*" element={<Navigate to="/dashboard" replace />} />
-              </Routes>
+              <React.Suspense fallback={<div role="status" className="p-8 text-center">Loading...</div>}>
+                <Routes location={location}>
+                  <Route path="/pricing" element={<PricingPage />} />
+                  <Route element={<ProtectedRoute />}>
+                    <Route path="/dashboard" element={<DashboardHome />} />
+                    <Route path="/workspace" element={<PracticeWorkspace />} />
+                    <Route path="/evaluation" element={<EvaluationReport />} />
+                    <Route path="/roadmap" element={<RoadmapTree />} />
+                    <Route path="/interview-practice" element={<InterviewPractice />} />
+                    <Route path="/ai-feedback" element={<AIFeedback />} />
+                    <Route path="/notes" element={<NotesResources />} />
+                    <Route path="/resume" element={<ResumeUpload />} />
+                    <Route path="/series/:seriesId" element={<QuestionSeriesPage />} />
+                  </Route>
+                  <Route path="*" element={<Navigate to="/dashboard" replace />} />
+                </Routes>
+              </React.Suspense>
             </motion.div>
           </AnimatePresence>
         </main>

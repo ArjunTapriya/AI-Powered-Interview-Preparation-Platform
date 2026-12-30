@@ -15,6 +15,7 @@ export class GeminiProvider implements AIProvider {
 
     const response = await fetch(url, {
       method: "POST",
+      signal: AbortSignal.timeout(60000),
       headers: {
         "Content-Type": "application/json",
       },

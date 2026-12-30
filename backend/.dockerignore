@@ -10,3 +10,15 @@ uploads
 README.md
 docker-compose*.yml
 Dockerfile
+
+judge0.conf
+*.db
+prisma/*.db*
+*.pdf
+*.pem
+*.key
+coverage
+backups
+test-*.ts
+check_db.js
+test_db.js

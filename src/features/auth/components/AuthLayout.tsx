@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useApp } from "../../../store/AppContext";
 import { apiFetch } from "../../../utils/apiFetch";
 import { Button } from "../../../components/ui/Button";
@@ -9,10 +9,12 @@ import { KeyRound, Mail, User, ShieldAlert } from "lucide-react";
 export const AuthLayout: React.FC = () => {
   const navigate = useNavigate();
   const { setUser, setAccessToken } = useApp();
-  const [isLogin, setIsLogin] = useState(true);
-  const [email, setEmail] = useState("arjun@example.com");
-  const [name, setName] = useState("Arjun Tapriya");
-  const [password, setPassword] = useState("SecurePass1!");
+  const [params, setParams] = useSearchParams();
+  const isLogin = params.get("mode") !== "signup";
+  const [visible, setVisible] = useState(false);
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -23,6 +25,10 @@ export const AuthLayout: React.FC = () => {
       return;
     }
 
+    if (!isLogin && (password.length < 8 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password))) {
+      setError("Use 8 or more characters with upper and lowercase letters, a number and a special character.");
+      return;
+    }
     setLoading(true);
     setError("");
 
@@ -49,17 +55,17 @@ export const AuthLayout: React.FC = () => {
       } else {
         navigate("/onboarding");
       }
-    } catch (err: any) {
-      setError(err.message || "Network error. Is the backend running?");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Network error. Is the backend running?");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-[80vh] px-4">
+    <div className="auth-page flex flex-col items-center justify-center px-4 py-10">
       <Card className="w-full max-w-md p-8 glass-panel-glow border-[var(--accent-primary)]/20 shadow-glass-glowing relative">
-        {/* Glow decoration */}
+        <Link className="block mb-6 text-sm text-gray-400 hover:underline" to="/">Back to home</Link>
         <div className="absolute -top-16 -left-16 w-32 h-32 bg-[var(--accent-primary)]/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-16 -right-16 w-32 h-32 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -73,7 +79,7 @@ export const AuthLayout: React.FC = () => {
         </div>
 
         {error && (
-          <div className="flex items-center gap-2 mb-6 p-3 rounded-lg bg-rose-950/30 border border-rose-500/20 text-rose-300 text-sm">
+          <div role="alert" className="flex items-center gap-2 mb-6 p-3 rounded-lg bg-rose-950/30 border border-rose-500/20 text-rose-300 text-sm">
             <ShieldAlert size={18} />
             <span>{error}</span>
           </div>
@@ -82,11 +88,11 @@ export const AuthLayout: React.FC = () => {
         <form onSubmit={handleSubmit} className="space-y-5">
           {!isLogin && (
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-gray-300 tracking-wider uppercase">Full Name</label>
+              <label htmlFor="name" className="text-xs font-semibold text-gray-300 tracking-wider uppercase">Full Name</label>
               <div className="relative">
                 <User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
                 <input
-                  type="text"
+                  type="text" autoComplete="name" id="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 bg-surface-solid rounded-lg border border-surface-border text-white placeholder-gray-600 focus:outline-none focus:border-[var(--accent-primary)] focus:ring-1 focus:ring-[var(--accent-primary)]/30 transition-all font-sans text-sm"
@@ -97,11 +103,11 @@ export const AuthLayout: React.FC = () => {
           )}
 
           <div className="space-y-2">
-            <label className="text-xs font-semibold text-gray-300 tracking-wider uppercase">Email Address</label>
+            <label htmlFor="email" className="text-xs font-semibold text-gray-300 tracking-wider uppercase">Email Address</label>
             <div className="relative">
               <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
               <input
-                type="email"
+                type="email" autoComplete="email" id="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full pl-10 pr-4 py-2.5 bg-surface-solid rounded-lg border border-surface-border text-white placeholder-gray-600 focus:outline-none focus:border-[var(--accent-primary)] focus:ring-1 focus:ring-[var(--accent-primary)]/30 transition-all font-sans text-sm"
@@ -112,17 +118,13 @@ export const AuthLayout: React.FC = () => {
 
           <div className="space-y-2">
             <div className="flex justify-between items-center">
-              <label className="text-xs font-semibold text-gray-300 tracking-wider uppercase">Password</label>
-              {isLogin && (
-                <button type="button" className="text-xs text-[var(--accent-primary)] hover:text-[var(--accent-hover)] hover:underline">
-                  Forgot?
-                </button>
-              )}
+              <label htmlFor="password" className="text-xs font-semibold text-gray-300 tracking-wider uppercase">Password</label>
+              <button type="button" className="text-xs text-gray-300" onClick={() => setVisible(value => !value)}>{visible ? "Hide password" : "Show password"}</button>
             </div>
             <div className="relative">
               <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
               <input
-                type="password"
+                type={visible ? "text" : "password"} autoComplete={isLogin ? "current-password" : "new-password"} id="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full pl-10 pr-4 py-2.5 bg-surface-solid rounded-lg border border-surface-border text-white placeholder-gray-600 focus:outline-none focus:border-[var(--accent-primary)] focus:ring-1 focus:ring-[var(--accent-primary)]/30 transition-all font-sans text-sm"
@@ -142,7 +144,9 @@ export const AuthLayout: React.FC = () => {
           </span>{" "}
           <button
             onClick={() => {
-              setIsLogin(!isLogin);
+              setParams(isLogin ? { mode: "signup" } : {});
+              setVisible(false);
+              setPassword("");
               setError("");
             }}
             className="text-[var(--accent-primary)] hover:text-[var(--accent-hover)] font-semibold transition-colors focus:outline-none"

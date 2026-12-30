@@ -1,11 +1,10 @@
 # Judge0 CE — Self-Hosted Code Execution Engine
-# Run: docker-compose -f docker-compose.judge0.yml up -d
-# Stop: docker-compose -f docker-compose.judge0.yml down
+# Run: docker compose --env-file judge0.conf -f docker-compose.judge0.yml up -d
+# Stop: docker compose --env-file judge0.conf -f docker-compose.judge0.yml down
 #
 # Once running, Judge0 is available at: http://localhost:2358
 # Test: curl http://localhost:2358/about
 
-version: "3.9"
 
 services:
   judge0-server:
@@ -45,7 +44,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: judge0
-      POSTGRES_PASSWORD: judge0pass
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Use --env-file judge0.conf}
       POSTGRES_DB: judge0
     volumes:
       - judge0_pg_data:/var/lib/postgresql/data
@@ -54,7 +53,7 @@ services:
     image: redis:6
     container_name: judge0_redis
     restart: unless-stopped
-    command: redis-server --requirepass judge0pass
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?Use --env-file judge0.conf}"]
     volumes:
       - judge0_redis_data:/data
 

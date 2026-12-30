@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { apiFetch } from "../utils/apiFetch";
+import { apiFetch, SESSION_EXPIRED } from "../utils/apiFetch";
+
+type ThemeAccent = "cyan" | "blue" | "purple" | "emerald" | "rose" | "orange" | "coral" | "amber" | "rust" | "sunset";
 
 export interface EvaluationMetrics {
   correctness: number;
@@ -55,8 +57,8 @@ interface AppContextType {
   setStressActive: (active: boolean) => void;
   roadmapCompletedNodes: string[];
   setRoadmapCompletedNodes: React.Dispatch<React.SetStateAction<string[]>>;
-  themeAccent: "cyan" | "blue" | "purple" | "emerald" | "rose";
-  setThemeAccent: (accent: "cyan" | "blue" | "purple" | "emerald" | "rose") => void;
+  themeAccent: ThemeAccent;
+  setThemeAccent: (accent: ThemeAccent) => void;
   themeMode: "dark" | "light";
   setThemeMode: (mode: "dark" | "light") => void;
   resetProgress: () => void;
@@ -119,7 +121,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [streak, setStreak] = useState<number>(() => {
     const stored = localStorage.getItem("interview_prep_streak");
-    return stored ? parseInt(stored, 10) : 14;
+    return stored ? parseInt(stored, 10) : 0;
   });
 
   const [history, setHistory] = useState<InterviewSession[]>(() => {
@@ -185,7 +187,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const pingStreak = async () => {
+  const pingStreak = React.useCallback(async () => {
     if (!accessToken) return;
     try {
       const res = await apiFetch("/users/me/streak", { method: "POST" });
@@ -197,7 +199,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch (err) {
       console.error("Failed to ping streak:", err);
     }
-  };
+  }, [accessToken]);
 
   const toggleManualQuestion = async (questionId: string, completed: boolean) => {
     if (!accessToken) return;
@@ -415,15 +417,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return stored ? JSON.parse(stored) : ["dsa-basics", "sys-design-basics"];
   });
 
-  const [themeAccent, setThemeAccentState] = useState<"cyan" | "blue" | "purple" | "emerald" | "rose">(
-    () => (localStorage.getItem("interview_prep_theme") as any) || "cyan"
+  const [themeAccent, setThemeAccentState] = useState<ThemeAccent>(
+    () => (localStorage.getItem("interview_prep_theme") as ThemeAccent | null) || "orange"
   );
 
   const [themeMode, setThemeModeState] = useState<"dark" | "light">(
     () => (localStorage.getItem("interview_prep_mode") as any) || "dark"
   );
 
-  const setThemeAccent = (accent: "cyan" | "blue" | "purple" | "emerald" | "rose") => {
+  const setThemeAccent = (accent: ThemeAccent) => {
     setThemeAccentState(accent);
     localStorage.setItem("interview_prep_theme", accent);
   };
@@ -456,11 +458,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     };
 
-    // Trigger initial heartbeat
-    sendHeartbeat();
-
-    const interval = setInterval(sendHeartbeat, 30000);
-    return () => clearInterval(interval);
+    // Count only full intervals while the app is visible, not page loads.
+    let interval: ReturnType<typeof setInterval> | undefined;
+    const syncVisibility = () => {
+      clearInterval(interval);
+      if (!document.hidden) interval = setInterval(sendHeartbeat, 30000);
+    };
+    syncVisibility();
+    document.addEventListener("visibilitychange", syncVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", syncVisibility);
+      clearInterval(interval);
+    };
   }, [accessToken, user.isLoggedIn]);
 
   useEffect(() => {
@@ -473,7 +482,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     const root = document.documentElement;
-    const colors: Record<string, any> = {
+    const colors: Record<ThemeAccent, {primary:string; hover:string; glow:string; shadow:string; rgb:string}> = {
+      cyan: { primary: "#06B6D4", hover: "#06B6D4", glow: "#06B6D426", shadow: "#06B6D433", rgb: "6, 182, 212" },
+      blue: { primary: "#3B82F6", hover: "#3B82F6", glow: "#3B82F626", shadow: "#3B82F633", rgb: "59, 130, 246" },
+      purple: { primary: "#8B5CF6", hover: "#8B5CF6", glow: "#8B5CF626", shadow: "#8B5CF633", rgb: "139, 92, 246" },
+      emerald: { primary: "#10B981", hover: "#10B981", glow: "#10B98126", shadow: "#10B98133", rgb: "16, 185, 129" },
+      rose: { primary: "#F43F5E", hover: "#F43F5E", glow: "#F43F5E26", shadow: "#F43F5E33", rgb: "244, 63, 94" },
       orange: { primary: "#F97316", hover: "#EA580C", glow: "rgba(249, 115, 22, 0.15)", shadow: "rgba(249, 115, 22, 0.2)", rgb: "249, 115, 22" }, // Orange (Vibrant)
       coral: { primary: "#FF6B00", hover: "#E05E00", glow: "rgba(255, 107, 0, 0.15)", shadow: "rgba(255, 107, 0, 0.2)", rgb: "255, 107, 0" }, // Coral (TakeUForward)
       amber: { primary: "#F59E0B", hover: "#D97706", glow: "rgba(245, 158, 11, 0.15)", shadow: "rgba(245, 158, 11, 0.2)", rgb: "245, 158, 11" }, // Amber (Golden)
@@ -497,17 +511,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [themeMode]);
 
-  const resetProgress = () => {
+  useEffect(() => {
+    window.addEventListener(SESSION_EXPIRED, resetProgress);
+    return () => window.removeEventListener(SESSION_EXPIRED, resetProgress);
+  }, []);
+
+  function resetProgress() {
+    setActiveChallenge(null);
+    setCurrentEvaluation(null);
+    setCurrentEvaluationId(null);
+    setRecommendation(null);
+    setPrepGuidesCache({ Behavioral: null, Technical: null });
     setUser(defaultUser);
-    setStreak(14);
+    setStreak(0);
     setHistory(initialHistory);
     setRoadmapCompletedNodes(["dsa-basics", "sys-design-basics"]);
     setThemeAccent("cyan");
     setThemeMode("dark");
     localStorage.removeItem("interview_prep_screen");
-    localStorage.removeItem("interview_prep_token");
     setAccessToken(null);
-  };
+  }
 
   return (
     <AppContext.Provider

@@ -66,7 +66,7 @@
               "code": 200,
               "_postman_previewlanguage": "json",
               "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"success\": true,\n  \"message\": \"Profile retrieved successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n      \"name\": \"Arjun Tapriya\",\n      \"email\": \"arjun@example.com\",\n      \"isLoggedIn\": true,\n      \"targetCompany\": \"\",\n      \"roleDepth\": null,\n      \"prepWeeks\": null,\n      \"diagnosticCompleted\": false,\n      \"radarScores\": {\n        \"correctness\": 0,\n        \"speed\": 0,\n        \"architecture\": 0,\n        \"communication\": 0\n      },\n      \"createdAt\": \"2026-06-18T10:00:00.000Z\",\n      \"updatedAt\": \"2026-06-18T10:00:00.000Z\"\n    }\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"message\": \"Profile retrieved successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n      \"name\": \"Sam Taylor\",\n      \"email\": \"sam@example.test\",\n      \"isLoggedIn\": true,\n      \"targetCompany\": \"\",\n      \"roleDepth\": null,\n      \"prepWeeks\": null,\n      \"diagnosticCompleted\": false,\n      \"radarScores\": {\n        \"correctness\": 0,\n        \"speed\": 0,\n        \"architecture\": 0,\n        \"communication\": 0\n      },\n      \"createdAt\": \"2026-06-18T10:00:00.000Z\",\n      \"updatedAt\": \"2026-06-18T10:00:00.000Z\"\n    }\n  }\n}"
             },
             {
               "name": "200 OK — Full profile (returning user)",
@@ -74,7 +74,7 @@
               "code": 200,
               "_postman_previewlanguage": "json",
               "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"success\": true,\n  \"message\": \"Profile retrieved successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n      \"name\": \"Arjun Tapriya\",\n      \"email\": \"arjun@example.com\",\n      \"isLoggedIn\": true,\n      \"targetCompany\": \"Google\",\n      \"roleDepth\": \"Senior\",\n      \"prepWeeks\": 6,\n      \"diagnosticCompleted\": true,\n      \"radarScores\": {\n        \"correctness\": 0,\n        \"speed\": 0,\n        \"architecture\": 0,\n        \"communication\": 0\n      },\n      \"createdAt\": \"2026-06-18T10:00:00.000Z\",\n      \"updatedAt\": \"2026-06-18T10:05:00.000Z\"\n    }\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"message\": \"Profile retrieved successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n      \"name\": \"Sam Taylor\",\n      \"email\": \"sam@example.test\",\n      \"isLoggedIn\": true,\n      \"targetCompany\": \"Google\",\n      \"roleDepth\": \"Senior\",\n      \"prepWeeks\": 6,\n      \"diagnosticCompleted\": true,\n      \"radarScores\": {\n        \"correctness\": 0,\n        \"speed\": 0,\n        \"architecture\": 0,\n        \"communication\": 0\n      },\n      \"createdAt\": \"2026-06-18T10:00:00.000Z\",\n      \"updatedAt\": \"2026-06-18T10:05:00.000Z\"\n    }\n  }\n}"
             },
             {
               "name": "401 Unauthorized",
@@ -141,7 +141,7 @@
               "code": 200,
               "_postman_previewlanguage": "json",
               "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"success\": true,\n  \"message\": \"Profile updated successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n      \"name\": \"Arjun Tapriya\",\n      \"email\": \"arjun@example.com\",\n      \"isLoggedIn\": true,\n      \"targetCompany\": \"Google\",\n      \"roleDepth\": \"Senior\",\n      \"prepWeeks\": 6,\n      \"diagnosticCompleted\": false,\n      \"radarScores\": {\n        \"correctness\": 0,\n        \"speed\": 0,\n        \"architecture\": 0,\n        \"communication\": 0\n      },\n      \"createdAt\": \"2026-06-18T10:00:00.000Z\",\n      \"updatedAt\": \"2026-06-18T10:01:00.000Z\"\n    }\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"message\": \"Profile updated successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n      \"name\": \"Sam Taylor\",\n      \"email\": \"sam@example.test\",\n      \"isLoggedIn\": true,\n      \"targetCompany\": \"Google\",\n      \"roleDepth\": \"Senior\",\n      \"prepWeeks\": 6,\n      \"diagnosticCompleted\": false,\n      \"radarScores\": {\n        \"correctness\": 0,\n        \"speed\": 0,\n        \"architecture\": 0,\n        \"communication\": 0\n      },\n      \"createdAt\": \"2026-06-18T10:00:00.000Z\",\n      \"updatedAt\": \"2026-06-18T10:01:00.000Z\"\n    }\n  }\n}"
             }
           ]
         },
@@ -187,7 +187,7 @@
               "code": 200,
               "_postman_previewlanguage": "json",
               "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"success\": true,\n  \"message\": \"Profile updated successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n      \"name\": \"Arjun Tapriya\",\n      \"email\": \"arjun@example.com\",\n      \"isLoggedIn\": true,\n      \"targetCompany\": \"Google\",\n      \"roleDepth\": \"Senior\",\n      \"prepWeeks\": 6,\n      \"diagnosticCompleted\": true,\n      \"radarScores\": {\n        \"correctness\": 0,\n        \"speed\": 0,\n        \"architecture\": 0,\n        \"communication\": 0\n      },\n      \"createdAt\": \"2026-06-18T10:00:00.000Z\",\n      \"updatedAt\": \"2026-06-18T10:03:00.000Z\"\n    }\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"message\": \"Profile updated successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n      \"name\": \"Sam Taylor\",\n      \"email\": \"sam@example.test\",\n      \"isLoggedIn\": true,\n      \"targetCompany\": \"Google\",\n      \"roleDepth\": \"Senior\",\n      \"prepWeeks\": 6,\n      \"diagnosticCompleted\": true,\n      \"radarScores\": {\n        \"correctness\": 0,\n        \"speed\": 0,\n        \"architecture\": 0,\n        \"communication\": 0\n      },\n      \"createdAt\": \"2026-06-18T10:00:00.000Z\",\n      \"updatedAt\": \"2026-06-18T10:03:00.000Z\"\n    }\n  }\n}"
             }
           ]
         },
@@ -202,7 +202,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Arjun T.\"\n}"
+              "raw": "{\n  \"name\": \"Sam T.\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/users/me",

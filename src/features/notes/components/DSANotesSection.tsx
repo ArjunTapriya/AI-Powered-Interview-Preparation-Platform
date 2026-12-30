@@ -8,6 +8,7 @@ interface Props {
 }
 
 export const DSANotesSection: React.FC<Props> = ({ notes }) => {
+  const [expanded, setExpanded] = React.useState(false);
   return (
     <div className="mb-10">
       <div className="flex items-center justify-between mb-4">
@@ -15,13 +16,13 @@ export const DSANotesSection: React.FC<Props> = ({ notes }) => {
           <BookOpen size={16} className="text-[var(--accent-primary)]" />
           Curated DSA Notes
         </h2>
-        <button className="text-xs font-semibold text-gray-400 hover:text-white transition-colors">
-          View All Notes
-        </button>
+        {notes.length > 3 && <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="text-xs font-semibold text-gray-400 hover:text-white transition-colors">
+          {expanded ? "Show fewer notes" : "View All Notes"}
+        </button>}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {notes.map((note, idx) => (
+        {notes.slice(0, expanded ? notes.length : 3).map((note, idx) => (
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}

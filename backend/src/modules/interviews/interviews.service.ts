@@ -11,10 +11,10 @@ export class InterviewsService {
     userId: string,
     input: CreateInterviewInput
   ): Promise<InterviewSessionDto> {
-    const { metrics, transcript, feedbackNotes, optimalCode, ...coreData } = input;
+    const { type, metrics, transcript, feedbackNotes, optimalCode, ...coreData } = input;
     
     // Map the string type to Prisma enum
-    const prismaType = parseInterviewType(coreData.type);
+    const prismaType = parseInterviewType(type);
 
     const sessionData = {
       ...coreData,
@@ -24,7 +24,6 @@ export class InterviewsService {
       feedbackNotes: feedbackNotes ? JSON.stringify(feedbackNotes) : undefined,
       optimalCode: optimalCode ? optimalCode : undefined,
     };
-    delete (sessionData as any).type; // remove 'type' to avoid Prisma unknown arg error
 
     const created = await interviewsRepository.createSession(userId, sessionData, metrics);
     return toSessionDto(created);

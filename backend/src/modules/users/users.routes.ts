@@ -47,8 +47,8 @@ const usersRouter = Router();
  *               data:
  *                 user:
  *                   id: "550e8400-e29b-41d4-a716-446655440000"
- *                   name: "Arjun Tapriya"
- *                   email: "arjun@example.com"
+ *                   name: "Sam Taylor"
+ *                   email: "sam@example.test"
  *                   isLoggedIn: true
  *                   targetCompany: "Google"
  *                   roleDepth: "Senior"
@@ -111,7 +111,7 @@ usersRouter.get("/me", authenticate, asyncHandler(usersController.getMe));
  *                 type: string
  *                 minLength: 2
  *                 maxLength: 100
- *                 example: "Arjun Tapriya"
+ *                 example: "Sam Taylor"
  *               targetCompany:
  *                 type: string
  *                 maxLength: 100
@@ -142,7 +142,7 @@ usersRouter.get("/me", authenticate, asyncHandler(usersController.getMe));
  *             update_name:
  *               summary: "Update name only"
  *               value:
- *                 name: "Arjun T."
+ *                 name: "Sam T."
  *     responses:
  *       200:
  *         description: Profile updated successfully
@@ -164,8 +164,8 @@ usersRouter.get("/me", authenticate, asyncHandler(usersController.getMe));
  *               data:
  *                 user:
  *                   id: "550e8400-e29b-41d4-a716-446655440000"
- *                   name: "Arjun Tapriya"
- *                   email: "arjun@example.com"
+ *                   name: "Sam Taylor"
+ *                   email: "sam@example.test"
  *                   isLoggedIn: true
  *                   targetCompany: "Google"
  *                   roleDepth: "Senior"

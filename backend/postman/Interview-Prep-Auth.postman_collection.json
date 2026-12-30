@@ -49,7 +49,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Arjun Tapriya\",\n  \"email\": \"arjun@example.com\",\n  \"password\": \"SecurePass1!\"\n}"
+              "raw": "{\n  \"name\": \"Sam Taylor\",\n  \"email\": \"sam@example.test\",\n  \"password\": \"SecurePass1!\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/auth/signup",
@@ -65,7 +65,7 @@
               "code": 201,
               "_postman_previewlanguage": "json",
               "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"success\": true,\n  \"message\": \"Account created successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n      \"name\": \"Arjun Tapriya\",\n      \"email\": \"arjun@example.com\",\n      \"isLoggedIn\": true,\n      \"targetCompany\": \"\",\n      \"roleDepth\": null,\n      \"prepWeeks\": null,\n      \"diagnosticCompleted\": false,\n      \"radarScores\": {\n        \"correctness\": 0,\n        \"speed\": 0,\n        \"architecture\": 0,\n        \"communication\": 0\n      },\n      \"createdAt\": \"2026-06-18T10:00:00.000Z\",\n      \"updatedAt\": \"2026-06-18T10:00:00.000Z\"\n    },\n    \"token\": {\n      \"accessToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n      \"tokenType\": \"Bearer\",\n      \"expiresIn\": \"7d\"\n    }\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"message\": \"Account created successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n      \"name\": \"Sam Taylor\",\n      \"email\": \"sam@example.test\",\n      \"isLoggedIn\": true,\n      \"targetCompany\": \"\",\n      \"roleDepth\": null,\n      \"prepWeeks\": null,\n      \"diagnosticCompleted\": false,\n      \"radarScores\": {\n        \"correctness\": 0,\n        \"speed\": 0,\n        \"architecture\": 0,\n        \"communication\": 0\n      },\n      \"createdAt\": \"2026-06-18T10:00:00.000Z\",\n      \"updatedAt\": \"2026-06-18T10:00:00.000Z\"\n    },\n    \"token\": {\n      \"accessToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n      \"tokenType\": \"Bearer\",\n      \"expiresIn\": \"7d\"\n    }\n  }\n}"
             },
             {
               "name": "409 Email Exists",
@@ -112,7 +112,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"arjun@example.com\",\n  \"password\": \"SecurePass1!\"\n}"
+              "raw": "{\n  \"email\": \"sam@example.test\",\n  \"password\": \"SecurePass1!\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/auth/login",
@@ -128,7 +128,7 @@
               "code": 200,
               "_postman_previewlanguage": "json",
               "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"success\": true,\n  \"message\": \"Login successful\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n      \"name\": \"Arjun Tapriya\",\n      \"email\": \"arjun@example.com\",\n      \"isLoggedIn\": true,\n      \"targetCompany\": \"Google\",\n      \"roleDepth\": \"Senior\",\n      \"prepWeeks\": 6,\n      \"diagnosticCompleted\": false,\n      \"radarScores\": {\n        \"correctness\": 0,\n        \"speed\": 0,\n        \"architecture\": 0,\n        \"communication\": 0\n      },\n      \"createdAt\": \"2026-06-18T10:00:00.000Z\",\n      \"updatedAt\": \"2026-06-18T10:00:00.000Z\"\n    },\n    \"token\": {\n      \"accessToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n      \"tokenType\": \"Bearer\",\n      \"expiresIn\": \"7d\"\n    }\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"message\": \"Login successful\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n      \"name\": \"Sam Taylor\",\n      \"email\": \"sam@example.test\",\n      \"isLoggedIn\": true,\n      \"targetCompany\": \"Google\",\n      \"roleDepth\": \"Senior\",\n      \"prepWeeks\": 6,\n      \"diagnosticCompleted\": false,\n      \"radarScores\": {\n        \"correctness\": 0,\n        \"speed\": 0,\n        \"architecture\": 0,\n        \"communication\": 0\n      },\n      \"createdAt\": \"2026-06-18T10:00:00.000Z\",\n      \"updatedAt\": \"2026-06-18T10:00:00.000Z\"\n    },\n    \"token\": {\n      \"accessToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n      \"tokenType\": \"Bearer\",\n      \"expiresIn\": \"7d\"\n    }\n  }\n}"
             },
             {
               "name": "401 Invalid Credentials",
@@ -171,7 +171,7 @@
               "code": 200,
               "_postman_previewlanguage": "json",
               "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"success\": true,\n  \"message\": \"Profile retrieved successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n      \"name\": \"Arjun Tapriya\",\n      \"email\": \"arjun@example.com\",\n      \"isLoggedIn\": true,\n      \"targetCompany\": \"Google\",\n      \"roleDepth\": \"Senior\",\n      \"prepWeeks\": 6,\n      \"diagnosticCompleted\": false,\n      \"radarScores\": {\n        \"correctness\": 0,\n        \"speed\": 0,\n        \"architecture\": 0,\n        \"communication\": 0\n      },\n      \"createdAt\": \"2026-06-18T10:00:00.000Z\",\n      \"updatedAt\": \"2026-06-18T10:00:00.000Z\"\n    }\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"message\": \"Profile retrieved successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n      \"name\": \"Sam Taylor\",\n      \"email\": \"sam@example.test\",\n      \"isLoggedIn\": true,\n      \"targetCompany\": \"Google\",\n      \"roleDepth\": \"Senior\",\n      \"prepWeeks\": 6,\n      \"diagnosticCompleted\": false,\n      \"radarScores\": {\n        \"correctness\": 0,\n        \"speed\": 0,\n        \"architecture\": 0,\n        \"communication\": 0\n      },\n      \"createdAt\": \"2026-06-18T10:00:00.000Z\",\n      \"updatedAt\": \"2026-06-18T10:00:00.000Z\"\n    }\n  }\n}"
             },
             {
               "name": "401 Unauthorized",

@@ -1,7 +1,6 @@
+import { useQuestionSets } from "../../../hooks/useQuestionSets";
 import React from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { apiFetch } from "../../../utils/apiFetch";
 import { useApp } from "../../../store/AppContext";
 import { CheckCircle2, ChevronLeft, Play } from "lucide-react";
 import { Button } from "../../../components/ui/Button";
@@ -11,15 +10,11 @@ export const QuestionSeriesPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, history, setActiveChallenge, toggleManualQuestion } = useApp() as any;
 
-  const { data: seriesData, isLoading } = useQuery({
-    queryKey: ["questions", "sets"],
-    queryFn: async () => {
-      const res = await apiFetch("/questions/sets");
-      const data = await res.json();
-      if (res.ok && data.success) return data.data.sets;
-      return null;
-    },
-  });
+  const { data: seriesData, isLoading, isError, refetch } = useQuestionSets();
+
+  if (isError) {
+    return <div role="alert" className="p-6">Could not load questions. <button className="underline" onClick={() => void refetch()}>Try again</button></div>;
+  }
 
   if (isLoading || !seriesData) {
     return (

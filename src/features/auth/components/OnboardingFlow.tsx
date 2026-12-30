@@ -10,7 +10,7 @@ import confetti from "canvas-confetti";
 
 export const OnboardingFlow: React.FC = () => {
   const navigate = useNavigate();
-  const { setUser, accessToken } = useApp();
+  const { setUser } = useApp();
   const [step, setStep] = useState(1);
   const [company, setCompany] = useState("Google");
   const [role, setRole] = useState<"Junior" | "Mid-level" | "Senior" | "Staff/Principal">("Senior");
@@ -19,7 +19,7 @@ export const OnboardingFlow: React.FC = () => {
 
   // Code editor for diagnostic console
   const [code, setCode] = useState(
-    `function twoSum(nums: number[], target: number): number[] {\n    // Write your O(N) solution here\n    const map = new Map<number, number>();\n    \n}`
+    `function twoSum(nums, target) {\n    // Write your O(N) solution here\n    const map = new Map();\n    \n}`
   );
   const [isRunningDiagnostic, setIsRunningDiagnostic] = useState(false);
   const [diagnosticStatus, setDiagnosticStatus] = useState("");
@@ -33,74 +33,83 @@ export const OnboardingFlow: React.FC = () => {
     });
   };
 
-  const updateUserProfile = async (data: any) => {
+  const [saving, setSaving] = useState(false);
+  const [profileError, setProfileError] = useState("");
+
+  const updateUserProfile = async (data: {
+    targetCompany?: string; roleDepth?: typeof role; prepWeeks?: number; diagnosticCompleted?: boolean;
+  }) => {
+    setSaving(true);
+    setProfileError("");
     try {
-      const res = await apiFetch("/users/me", {
-        method: "PUT",
-        body: JSON.stringify(data),
-      });
+      const res = await apiFetch("/users/me", { method: "PUT", body: JSON.stringify(data) });
       const json = await res.json();
-      if (res.ok && json.success) {
-        setUser(json.data.user);
-      }
-    } catch (e) {
-      console.error("Failed to sync profile:", e);
-      // Fallback to local state if backend is down
-      setUser((prev) => ({ ...prev, ...data }));
+      if (!res.ok || !json.success || !json.data?.user) throw new Error("Profile not saved");
+      setUser(json.data.user);
+      return true;
+    } catch {
+      setProfileError("Could not save your profile. Check your connection and try again.");
+      return false;
+    } finally {
+      setSaving(false);
     }
+  };
+
+  const finish = async () => {
+    if (!await updateUserProfile({ diagnosticCompleted: true })) return;
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) triggerConfetti();
+    setStep(4);
   };
 
   const handleNextStep = async () => {
+    if (saving) return;
     if (step === 1) {
-      setUser((prev) => ({
-        ...prev,
-        targetCompany: company,
-        roleDepth: role,
-        prepWeeks: weeks,
-      }));
-      await updateUserProfile({ targetCompany: company, roleDepth: role, prepWeeks: weeks });
-      setStep(2);
-    } else if (step === 2) {
-      if (diagnosticChoice === "skip") {
-        setUser((prev) => ({
-          ...prev,
-          diagnosticCompleted: true,
-          radarScores: { correctness: 60, speed: 55, architecture: 50, communication: 45 },
-        }));
-        await updateUserProfile({ diagnosticCompleted: true });
-        triggerConfetti();
-        setStep(4);
-      } else {
-        setStep(3);
-      }
+      if (await updateUserProfile({ targetCompany: company, roleDepth: role, prepWeeks: weeks })) setStep(2);
+    } else if (diagnosticChoice === "skip") {
+      setDiagnosticStatus("");
+      await finish();
+    } else {
+      setStep(3);
     }
   };
 
-  const runDiagnostic = () => {
+  const runDiagnostic = async () => {
+    if (isRunningDiagnostic) return;
     setIsRunningDiagnostic(true);
-    setDiagnosticStatus("Running baseline compiler diagnostics...");
-    setTimeout(() => {
-      setDiagnosticStatus("Analyzing architectural complexity (Big-O)...");
-      setTimeout(() => {
-        setDiagnosticStatus("Evaluating verbal communication pattern models...");
-        setTimeout(async () => {
-          setIsRunningDiagnostic(false);
-          setUser((prev) => ({
-            ...prev,
-            diagnosticCompleted: true,
-            radarScores: { correctness: 75, speed: 65, architecture: 70, communication: 60 },
-          }));
-          await updateUserProfile({ diagnosticCompleted: true });
-          triggerConfetti();
-          setStep(4);
-        }, 1000);
-      }, 1000);
-    }, 1200);
+    setDiagnosticStatus("Running three test cases...");
+    const driver = `
+const cases = [[[2,7,11,15],9], [[3,3],6], [[-4,0,3,9],5]];
+const passed = cases.filter(([nums,target]) => {
+  const answer = twoSum([...nums], target);
+  if (!Array.isArray(answer) || answer.length !== 2) return false;
+  const [a,b] = answer;
+  return answer.every(i => Number.isInteger(i) && i >= 0 && i < nums.length)
+    && a !== b && nums[a] + nums[b] === target;
+});
+console.log("PREP_RESULT:" + passed.length);`;
+    try {
+      const res = await apiFetch("/execution/run", {
+        method: "POST",
+        body: JSON.stringify({ language: "javascript", sourceCode: code + driver, stdin: "" }),
+      });
+      const result = await res.json();
+      const match = result.data?.stdout?.trim().match(/PREP_RESULT:([0-3])$/);
+      if (!res.ok || !result.success || !match) {
+        setDiagnosticStatus(result.data?.compileOutput || result.data?.stderr || "Could not run your code. Retry or go back to skip.");
+        return;
+      }
+      setDiagnosticStatus(`${match[1]} of 3 test cases passed.`);
+      if (match[1] === "3") await finish();
+    } catch {
+      setDiagnosticStatus("The code runner is unavailable. Retry or go back to skip.");
+    } finally {
+      setIsRunningDiagnostic(false);
+    }
   };
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
-      {/* Progress Indicators */}
+      {profileError && <p role="alert" className="mb-4 text-rose-400">{profileError}</p>}
       <div className="mb-10 text-center">
         <div className="flex justify-between max-w-md mx-auto items-center mb-4 text-xs font-semibold text-gray-500 uppercase tracking-widest">
           <span className={step >= 1 ? "text-[var(--accent-primary)]" : ""}>1. Parameters</span>
@@ -115,7 +124,7 @@ export const OnboardingFlow: React.FC = () => {
         <div className="space-y-8 animate-fadeIn">
           <div className="text-center">
             <h2 className="text-3xl font-bold tracking-tight text-white font-sans">
-              Set Your Career Vector
+              Set your interview goals
             </h2>
             <p className="text-gray-400 mt-2">
               Interview Prep adapts preparation algorithms to your target standard.
@@ -180,7 +189,7 @@ export const OnboardingFlow: React.FC = () => {
                 ].map((item) => (
                   <button
                     key={item.id}
-                    onClick={() => setRole(item.id as any)}
+                    onClick={() => setRole(item.id as typeof role)}
                     className={`w-full p-4 rounded-lg border text-left transition-all ${
                       role === item.id
                         ? "border-[var(--accent-primary)] bg-[rgba(var(--accent-rgb),0.08)] text-[var(--accent-primary)] shadow-[0_4px_12px_var(--accent-glow)]"
@@ -196,7 +205,7 @@ export const OnboardingFlow: React.FC = () => {
           </div>
 
           <div className="flex justify-end pt-4">
-            <Button onClick={handleNextStep} className="gap-2 px-6">
+            <Button disabled={saving} onClick={handleNextStep} className="gap-2 px-6">
               Next Step <ArrowRight size={16} />
             </Button>
           </div>
@@ -226,9 +235,9 @@ export const OnboardingFlow: React.FC = () => {
               <div className="flex items-center gap-3">
                 <Play className="text-[var(--accent-primary)]" size={24} />
                 <div>
-                  <h4 className="font-bold text-gray-200">Take 15-Minute Mini Diagnostic (Recommended)</h4>
+                  <h4 className="font-bold text-gray-200">Try a short coding diagnostic</h4>
                   <p className="text-sm text-gray-500 mt-1">
-                    Solve a coding logic problem. Evaluates syntax velocity, big-O, and architecture.
+                    Check a JavaScript solution against three test cases.
                   </p>
                 </div>
               </div>
@@ -248,9 +257,9 @@ export const OnboardingFlow: React.FC = () => {
               <div className="flex items-center gap-3">
                 <Shield className="text-gray-500" size={24} />
                 <div>
-                  <h4 className="font-bold text-gray-200">Skip and Use Standard Baseline Scores</h4>
+                  <h4 className="font-bold text-gray-200">Skip and practice later</h4>
                   <p className="text-sm text-gray-500 mt-1">
-                    Initializes standard scores based on your role seniority. You can adjust this later.
+                    Start with an empty scorecard. Your practice results will fill it in.
                   </p>
                 </div>
               </div>
@@ -264,7 +273,7 @@ export const OnboardingFlow: React.FC = () => {
             <Button variant="secondary" onClick={() => setStep(1)}>
               Back
             </Button>
-            <Button onClick={handleNextStep} className="gap-2">
+            <Button disabled={saving} onClick={handleNextStep} className="gap-2">
               Continue <ArrowRight size={16} />
             </Button>
           </div>
@@ -307,8 +316,8 @@ export const OnboardingFlow: React.FC = () => {
             {/* Code Console */}
             <Card className="lg:col-span-2 p-0 flex flex-col min-h-[300px]">
               <div className="flex items-center justify-between border-b border-surface-border px-4 py-2 bg-surface-solid/40">
-                <span className="text-xs font-mono text-[var(--accent-primary)]">solution.ts</span>
-                <span className="text-xs text-gray-500">TypeScript (Node v20)</span>
+                <span className="text-xs font-mono text-[var(--accent-primary)]">solution.js</span>
+                <span className="text-xs text-gray-500">JavaScript</span>
               </div>
               <textarea
                 value={code}
@@ -316,12 +325,12 @@ export const OnboardingFlow: React.FC = () => {
                 className="flex-grow w-full p-4 bg-slate-950 font-mono text-sm text-white/95 focus:outline-none resize-none min-h-[200px]"
                 disabled={isRunningDiagnostic}
               />
-              <div className="border-t border-surface-border p-3 flex justify-between items-center bg-surface-solid/40">
+              <div className="border-t border-surface-border p-3 flex flex-wrap gap-3 justify-between items-center bg-surface-solid/40">
                 <span className="text-xs text-[var(--accent-primary)] font-mono">
-                  {isRunningDiagnostic ? diagnosticStatus : "Ready to compiler run."}
+                  {diagnosticStatus || "Analyze Code sends your solution to the code runner."}
                 </span>
                 <div className="flex gap-2">
-                  <Button variant="secondary" size="sm" onClick={() => setStep(2)}>
+                  <Button variant="secondary" size="sm" disabled={isRunningDiagnostic} onClick={() => setStep(2)}>
                     Back
                   </Button>
                   <Button
@@ -350,7 +359,7 @@ export const OnboardingFlow: React.FC = () => {
               Diagnostic Complete!
             </h2>
             <p className="text-gray-400">
-              Your baseline profile is initialized. We have built a tailored roadmap matching {company} standards.
+              Your preferences are saved. {diagnosticStatus} You can start practicing for {company}.
             </p>
           </div>
 
@@ -373,7 +382,7 @@ export const OnboardingFlow: React.FC = () => {
             variant="primary"
             className="w-full py-3 gap-2"
           >
-            Enter Dashboard Hub <ArrowRight size={18} />
+            Enter Dashboard <ArrowRight size={18} />
           </Button>
         </div>
       )}
