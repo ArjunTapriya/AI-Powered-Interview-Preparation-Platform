@@ -3,6 +3,9 @@ import jwt from "jsonwebtoken";
 import { env } from "../config/env";
 import { UnauthorizedError } from "../utils/AppError";
 
+export const OWNER_EMAIL = "arjun@example.com";
+const audience = "interview-prep-private";
+
 export interface JwtPayload {
   userId: string;
   email: string;
@@ -16,7 +19,10 @@ declare global {
   }
 }
 
+const verified = new WeakSet<Request>();
+
 export function authenticate(req: Request, _res: Response, next: NextFunction): void {
+  if (verified.has(req)) return next();
   try {
     const authHeader = req.headers.authorization;
 
@@ -26,13 +32,14 @@ export function authenticate(req: Request, _res: Response, next: NextFunction): 
 
     const token = authHeader.slice(7);
 
-    const decoded = jwt.verify(token, env.JWT_SECRET) as unknown as JwtPayload;
+    const decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: [env.JWT_ALGORITHM], audience });
 
-    if (!decoded.userId || !decoded.email) {
+    if (typeof decoded === "string" || typeof decoded.userId !== "string" || !decoded.userId || decoded.email !== OWNER_EMAIL || typeof decoded.exp !== "number") {
       throw new UnauthorizedError("Invalid access token payload");
     }
 
-    req.user = decoded;
+    verified.add(req);
+    req.user = { userId: decoded.userId, email: OWNER_EMAIL };
     next();
   } catch (error) {
     if (error instanceof UnauthorizedError) {
@@ -44,5 +51,6 @@ export function authenticate(req: Request, _res: Response, next: NextFunction): 
 }
 
 export function signToken(payload: JwtPayload): string {
-  return jwt.sign(payload, env.JWT_SECRET, { expiresIn: env.JWT_EXPIRES_IN, algorithm: env.JWT_ALGORITHM } as any);
+  if (payload.email !== OWNER_EMAIL) throw new UnauthorizedError("Invalid credentials");
+  return jwt.sign(payload, env.JWT_SECRET, { audience, expiresIn: env.JWT_EXPIRES_IN as jwt.SignOptions["expiresIn"], algorithm: env.JWT_ALGORITHM });
 }

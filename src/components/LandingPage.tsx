@@ -14,7 +14,7 @@ export function LandingPage() {
   const [index, setIndex] = useState(0);
   const [hint, setHint] = useState(false);
   const current = examples[index];
-  const destination = accessToken ? "/dashboard" : "/auth?mode=signup";
+  const destination = accessToken ? "/dashboard" : "/auth";
   return (
     <div className="welcome">
       <nav aria-label="Welcome">
@@ -26,7 +26,7 @@ export function LandingPage() {
           <p className="welcome-tag"><Sparkles size={16} /> AI interview practice</p>
           <h1>Think out loud.<br /><em>Interview better.</em></h1>
           <p>Practice coding, system design and behavioral interviews. Get feedback on your answers and see what to work on next.</p>
-          <Link className="prep-cta" to={destination}>{accessToken ? "Open dashboard" : "Start preparing"} <ArrowRight size={18} /></Link>
+          <Link className="prep-cta" to={destination}>{accessToken ? "Open dashboard" : "Sign in to practice"} <ArrowRight size={18} /></Link>
         </div>
         <article className="practice-example" aria-label="Sample interview">
           <div className="example-tabs">

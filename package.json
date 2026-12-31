@@ -7,6 +7,8 @@
     "dev": "vite",
     "test:ui": "playwright test",
     "test": "vitest run",
+    "build:vercel": "npm --prefix backend run build && npm run build",
+    "test:production": "node --test scripts/production.test.mjs",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview"

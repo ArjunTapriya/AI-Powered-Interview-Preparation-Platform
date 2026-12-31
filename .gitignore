@@ -79,3 +79,6 @@ blob-report/
 .cache/
 .cursor/
 Thumbs.db
+
+# Local Vercel project links and environment cache
+.vercel/

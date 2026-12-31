@@ -1,7 +1,7 @@
 import { test as base, expect } from "@playwright/test";
 
 const user = {
-  name: "Sam Taylor", email: "sam@example.test", isLoggedIn: true, targetCompany: "Example",
+  name: "Sam Taylor", email: "arjun@example.com", isLoggedIn: true, targetCompany: "Example",
   roleDepth: "Mid-level", prepWeeks: 4, diagnosticCompleted: true, streakCount: 3,
   radarScores: { correctness: 80, speed: 70, architecture: 75, communication: 85 },
   manualCompletedQuestions: [], subscriptionTier: "FREE",

@@ -103,7 +103,7 @@ const apiGlob =
         path.join(process.cwd(), "src/routes/**/*.ts"),
       ];
 
-export const swaggerSpec = swaggerJsdoc({
+export const swaggerSpec = env.swaggerEnabled ? swaggerJsdoc({
   definition: swaggerDefinition,
   apis: apiGlob,
-});
+}) : undefined;

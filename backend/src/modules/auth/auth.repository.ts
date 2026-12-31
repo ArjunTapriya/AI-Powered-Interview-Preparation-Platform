@@ -1,11 +1,5 @@
 import { prisma } from "../../config/database";
-import { SubscriptionPlan, SubscriptionStatus, User } from "@prisma/client";
-
-export interface CreateUserRecord {
-  name: string;
-  email: string;
-  passwordHash: string;
-}
+import { User } from "@prisma/client";
 
 export class AuthRepository {
   async findByEmail(email: string): Promise<User | null> {
@@ -21,27 +15,6 @@ export class AuthRepository {
     });
   }
 
-  async createUser(input: CreateUserRecord): Promise<User> {
-    return prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({
-        data: {
-          name: input.name,
-          email: input.email,
-          password: input.passwordHash,
-        },
-      });
-
-      await tx.subscription.create({
-        data: {
-          userId: user.id,
-          plan: SubscriptionPlan.FREE,
-          status: SubscriptionStatus.ACTIVE,
-        },
-      });
-
-      return user;
-    });
-  }
 }
 
 export const authRepository = new AuthRepository();

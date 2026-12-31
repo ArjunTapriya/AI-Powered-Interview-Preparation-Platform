@@ -1,3 +1,4 @@
+import { authenticate } from "../middleware/auth";
 import { Router } from "express";
 import { sendSuccess } from "../utils/apiResponse";
 import { authRouter } from "../modules/auth/auth.routes";
@@ -25,6 +26,8 @@ export function createApiRouter(): Router {
   const router = Router();
 
   router.use("/auth", authRouter);
+  // Only login and refresh are public inside the auth router. Protect all other modules by default.
+  router.use(authenticate);
   router.use("/users", usersRouter);
   router.use("/interviews", interviewsRouter);
   router.use("/evaluations", evaluationsRouter);

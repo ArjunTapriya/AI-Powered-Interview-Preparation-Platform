@@ -19,8 +19,8 @@ export const resumeController = {
       return sendError(res, "Only PDF files are accepted.", 400);
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      return sendError(res, "File too large. Maximum size is 10MB.", 400);
+    if (file.size > 4 * 1024 * 1024) {
+      return sendError(res, "File too large. Maximum size is 4MB.", 400);
     }
 
     const targetRole = req.body.targetRole as string | undefined;
@@ -46,8 +46,8 @@ export const resumeController = {
       return sendError(res, "Only PDF files are accepted.", 400);
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      return sendError(res, "File too large. Maximum size is 10MB.", 400);
+    if (file.size > 4 * 1024 * 1024) {
+      return sendError(res, "File too large. Maximum size is 4MB.", 400);
     }
 
     const targetRole = req.body.targetRole as string | undefined;

@@ -8,10 +8,10 @@ import { asyncHandler } from "../../utils/asyncHandler";
 
 const voiceRouter = Router();
 
-// In-memory multer for audio upload (max 10MB)
+// In-memory multer for audio upload (max 4MB)
 const audioUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 },
+  limits: { fileSize: 4 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const allowed = ["audio/webm", "audio/ogg", "audio/mpeg", "audio/wav", "audio/mp4"];
     if (allowed.includes(file.mimetype)) {

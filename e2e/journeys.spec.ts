@@ -2,22 +2,21 @@ import { test, expect } from "./fixtures";
 
 test.describe("public access", () => {
   test.use({ signedIn: false });
-  test("sample questions, hints, registration validation and sign-in", async ({ page }) => {
+  test("sample questions, hints, closed registration and sign-in", async ({ page }) => {
     await page.goto("/");
     for (const name of ["System design", "Behavioral", "Coding"]) {
       await page.getByRole("button", { name, exact: true }).click();
       await page.getByText("Show a hint").click();
       await page.getByText("Hide hint").click();
     }
-    await page.getByText("Start preparing").click();
-    await page.getByLabel("Full Name").fill("Sam");
-    await page.getByLabel("Email Address").fill("sam@example.test");
-    await page.locator("#password").fill("short");
+    await page.getByText("Sign in to practice").click();
+    await expect(page.getByText(/Registration is closed/)).toBeVisible();
+    await page.goto("/auth?mode=signup");
+    await expect(page.getByText("Welcome Back")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign Up" })).toHaveCount(0);
+    await page.getByLabel("Email Address").fill("arjun@example.com");
     await page.getByText("Show password").click();
     await expect(page.locator("#password")).toHaveAttribute("type", "text");
-    await page.getByRole("button", { name: "Sign Up" }).click();
-    await expect(page.getByRole("alert")).toContainText("8 or more");
-    await page.getByText("Sign in here").click();
     await page.locator("#password").fill("Test-only123");
     await page.getByRole("button", { name: "Sign In", exact: true }).click();
     await expect(page.getByText("Daily Prep Streak")).toBeVisible();
@@ -186,4 +185,13 @@ test("diagnostic keeps failed code editable and only completes after passing", a
   await page.getByText("Analyze Code", {exact:true}).click();
   await expect(page.getByText(/3 of 3 test cases passed/)).toBeVisible();
   await expect(page.getByText("Enter Dashboard")).toBeVisible();
+});
+
+test("an expired private session cannot display a saved dashboard", async ({ page }) => {
+  await page.route("**/api/users/me", route => route.fulfill({ status: 401, json: { success: false } }));
+  await page.route("**/api/auth/refresh", route => route.fulfill({ status: 401, json: { success: false } }));
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/auth$/);
+  await expect(page.getByText("Daily Prep Streak")).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("interview_prep_token"))).toBeNull();
 });

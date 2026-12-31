@@ -54,8 +54,8 @@ export const ResumeUpload: React.FC = () => {
       setError("Only PDF files are supported.");
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      setError("File too large. Maximum size is 10MB.");
+    if (file.size > 4 * 1024 * 1024) {
+      setError("File too large. Maximum size is 4MB.");
       return;
     }
 
@@ -210,7 +210,7 @@ export const ResumeUpload: React.FC = () => {
                 Drag & drop your PDF resume, or{" "}
                 <span className="text-[var(--accent-primary)] font-semibold">click to browse</span>
               </p>
-              <p className="text-xs text-gray-600 mt-1">PDF only • Max 10MB</p>
+              <p className="text-xs text-gray-600 mt-1">PDF only • Max 4MB</p>
             </div>
 
             <input

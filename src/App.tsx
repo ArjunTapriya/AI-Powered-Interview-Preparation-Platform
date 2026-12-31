@@ -1,3 +1,4 @@
+import { apiFetch } from "./utils/apiFetch";
 import React from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
@@ -94,8 +95,8 @@ const AppContent: React.FC = () => {
             >
               <React.Suspense fallback={<div role="status" className="p-8 text-center">Loading...</div>}>
                 <Routes location={location}>
-                  <Route path="/pricing" element={<PricingPage />} />
                   <Route element={<ProtectedRoute />}>
+                    <Route path="/pricing" element={<PricingPage />} />
                     <Route path="/dashboard" element={<DashboardHome />} />
                     <Route path="/workspace" element={<PracticeWorkspace />} />
                     <Route path="/evaluation" element={<EvaluationReport />} />
@@ -117,7 +118,42 @@ const AppContent: React.FC = () => {
   );
 };
 
+// Never render a saved profile or start background queries before the server verifies it.
+async function restoreSession(signal: AbortSignal) {
+  if (localStorage.getItem("interview_prep_token")) {
+    const response = await apiFetch("/users/me", { signal });
+    if (signal.aborted) return;
+    if (response.ok) {
+      const { data } = await response.json();
+      if (!data?.user?.isLoggedIn) throw new Error("Profile unavailable");
+      localStorage.setItem("interview_prep_user", JSON.stringify(data.user));
+      return;
+    }
+    if (![401, 403, 404].includes(response.status)) throw new Error("Session unavailable");
+  }
+  for (const field of ["token", "user", "history", "streak", "eval_id", "active_challenge", "roadmap_nodes"]) {
+    localStorage.removeItem("interview_prep_" + field);
+  }
+}
+
 export default function App() {
+  const [status, setStatus] = React.useState<"checking" | "ready" | "error">("checking");
+  React.useEffect(() => {
+    if (status !== "checking") return;
+    const controller = new AbortController();
+    restoreSession(controller.signal).then(
+      () => { if (!controller.signal.aborted) setStatus("ready"); },
+      () => { if (!controller.signal.aborted) setStatus("error"); },
+    );
+    return () => controller.abort();
+  }, [status]);
+
+  if (status === "checking") return <main role="status">Checking session...</main>;
+  if (status === "error") return (
+    <main role="alert" className="p-8 text-center">
+      Could not verify your session. <button className="underline" onClick={() => setStatus("checking")}>Retry</button>
+    </main>
+  );
   return (
     <AppProvider>
       <AppContent />

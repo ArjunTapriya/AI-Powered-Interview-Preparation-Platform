@@ -118,6 +118,11 @@ export const InterviewPractice: React.FC = () => {
   const [isUploading, setIsUploading] = useState(false);
 
   const processFile = async (file: File) => {
+    setStartError("");
+    if (file.size > 4 * 1024 * 1024) {
+      setStartError("Please choose a PDF no larger than 4 MB.");
+      return;
+    }
     const allowedExtensions = ["pdf"];
     const fileExtension = file.name.split(".").pop()?.toLowerCase();
 
@@ -790,7 +795,7 @@ AI Summary: ${summaryText}`;
                       {isUploading ? "Uploading & Analyzing..." : "Drag & Drop PDF here, or click to browse"}
                     </p>
                     <p className="text-xs text-gray-500">
-                      Supported formats: PDF (Max 10MB)
+                      Supported formats: PDF (Max 4MB)
                     </p>
                   </div>
                 </label>

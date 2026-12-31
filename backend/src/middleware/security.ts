@@ -36,7 +36,7 @@ export const rateLimiter = rateLimit({
 });
 
 export function requestLogger(req: Request, res: Response, next: NextFunction): void {
-  const { method, originalUrl } = req;
+  const { method, path } = req;
   const start = Date.now();
 
   res.on("finish", () => {
@@ -44,7 +44,7 @@ export function requestLogger(req: Request, res: Response, next: NextFunction): 
     logger.info("HTTP request", {
       requestId: req.requestId,
       method,
-      url: originalUrl,
+      url: path,
       statusCode: res.statusCode,
       durationMs: duration,
     });

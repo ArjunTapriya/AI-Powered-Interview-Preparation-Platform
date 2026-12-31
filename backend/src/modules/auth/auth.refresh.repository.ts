@@ -4,7 +4,8 @@ import { prisma } from "../../config/database";
 const REFRESH_TOKEN_BYTES = 64;
 
 function hashToken(rawToken: string): string {
-  return crypto.createHash("sha256").update(rawToken).digest("hex");
+  // Domain separation invalidates refresh tokens issued before private access.
+  return crypto.createHash("sha256").update("private-v1:").update(rawToken).digest("hex");
 }
 
 export const authRefreshRepository = {
@@ -42,8 +43,17 @@ export const authRefreshRepository = {
   },
 
   /**
-   * Revokes a single refresh token (logout).
+   * Atomically consume a refresh token so concurrent rotations cannot both succeed.
    */
+  async consumeToken(rawToken: string): Promise<boolean> {
+    const now = new Date();
+    const result = await prisma.refreshToken.updateMany({
+      where: { tokenHash: hashToken(rawToken), revokedAt: null, expiresAt: { gt: now } },
+      data: { revokedAt: now },
+    });
+    return result.count === 1;
+  },
+
   async revokeToken(rawToken: string): Promise<void> {
     const tokenHash = hashToken(rawToken);
     await prisma.refreshToken

@@ -1,7 +1,8 @@
+import { env } from "../../config/env";
 import { Router, Request, Response } from "express";
 import rateLimit from "express-rate-limit";
 import { authController } from "./auth.controller";
-import { signupSchema, loginSchema } from "./auth.validation";
+import { loginSchema } from "./auth.validation";
 import { validate } from "../../middleware/validate";
 import { authenticate } from "../../middleware/auth";
 import { asyncHandler } from "../../utils/asyncHandler";
@@ -32,7 +33,7 @@ export function setRefreshTokenCookie(res: Response, token: string): void {
     secure: isProd,
     sameSite: isProd ? "strict" : "lax",
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-    path: "/api/auth",
+    path: env.API_PREFIX + "/auth",
   });
 }
 
@@ -40,14 +41,14 @@ export function setRefreshTokenCookie(res: Response, token: string): void {
  * Helper: clear refresh token cookie.
  */
 export function clearRefreshTokenCookie(res: Response): void {
-  res.clearCookie(REFRESH_TOKEN_COOKIE, { path: "/api/auth" });
+  res.clearCookie(REFRESH_TOKEN_COOKIE, { path: env.API_PREFIX + "/auth" });
 }
 
 /**
- * Helper: extract refresh token from cookie or request body.
+ * Helper: extract refresh token from cookie.
  */
 export function extractRefreshToken(req: Request): string | null {
-  return req.cookies?.[REFRESH_TOKEN_COOKIE] || req.body?.refreshToken || null;
+  return req.cookies?.[REFRESH_TOKEN_COOKIE] || null;
 }
 
 /**
@@ -57,46 +58,9 @@ export function extractRefreshToken(req: Request): string | null {
  *   description: Authentication and session management
  */
 
-/**
- * @swagger
- * /auth/signup:
- *   post:
- *     summary: Register a new user account
- *     tags: [Auth]
- *     security: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required: [name, email, password]
- *             properties:
- *               name:
- *                 type: string
- *                 example: Sam Taylor
- *               email:
- *                 type: string
- *                 format: email
- *                 example: sam@example.test
- *               password:
- *                 type: string
- *                 format: password
- *                 example: SecurePass1!
- *     responses:
- *       201:
- *         description: Account created successfully
- *       400:
- *         description: Validation error
- *       409:
- *         description: Email already exists
- */
-authRouter.post(
-  "/signup",
-  authRateLimiter,
-  validate(signupSchema),
-  asyncHandler(authController.signup)
-);
+authRouter.post("/signup", (_req, res) => {
+  res.status(403).json({ success: false, message: "Registration is closed.", data: null });
+});
 
 /**
  * @swagger
@@ -156,8 +120,7 @@ authRouter.get("/profile", authenticate, asyncHandler(authController.profile));
  *     tags: [Auth]
  *     security: []
  *     description: >
- *       Reads the refresh token from the httpOnly cookie `rft` (or from `refreshToken`
- *       field in request body as fallback). Issues a new access token and rotates the
+ *       Reads the refresh token from the httpOnly cookie `rft`. Issues a new access token and rotates the
  *       refresh token (old token is immediately revoked).
  *     responses:
  *       200:

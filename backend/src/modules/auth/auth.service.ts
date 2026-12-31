@@ -3,13 +3,12 @@ import { User } from "@prisma/client";
 import { authRepository } from "./auth.repository";
 import { authRefreshRepository } from "./auth.refresh.repository";
 import { AuthResponseDto, AuthUserDto, toAuthResponseDto, toAuthUserDto } from "./auth.dto";
-import { LoginInput, SignupInput } from "./auth.validation";
-import { signToken } from "../../middleware/auth";
+import { LoginInput } from "./auth.validation";
+import { OWNER_EMAIL, signToken } from "../../middleware/auth";
 import { env } from "../../config/env";
-import { ConflictError, NotFoundError, UnauthorizedError } from "../../utils/AppError";
+import { NotFoundError, UnauthorizedError } from "../../utils/AppError";
 import { logger } from "../../utils/logger";
 
-const BCRYPT_ROUNDS = 12;
 
 /** Parse human-readable duration strings like "7d", "1h", "30m" → milliseconds */
 function parseDurationMs(duration: string): number {
@@ -28,29 +27,12 @@ export interface AuthWithRefreshResponseDto extends AuthResponseDto {
 }
 
 export class AuthService {
-  async signup(input: SignupInput): Promise<AuthWithRefreshResponseDto> {
-    const existingUser = await authRepository.findByEmail(input.email);
-
-    if (existingUser) {
-      throw new ConflictError("Email already exists");
-    }
-
-    const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
-
-    const user = await authRepository.createUser({
-      name: input.name,
-      email: input.email,
-      passwordHash,
-    });
-
-    return this.buildAuthResponse(user);
-  }
-
   async login(input: LoginInput): Promise<AuthWithRefreshResponseDto> {
-    const user = await authRepository.findByEmail(input.email);
+    if (input.email !== OWNER_EMAIL) throw new UnauthorizedError("Invalid credentials");
+    const user = await authRepository.findByEmail(OWNER_EMAIL);
 
-    if (!user) {
-      throw new NotFoundError("User not found");
+    if (!user || user.email !== OWNER_EMAIL) {
+      throw new UnauthorizedError("Invalid credentials");
     }
 
     const passwordMatches = await bcrypt.compare(input.password, user.password);
@@ -65,7 +47,7 @@ export class AuthService {
   async getProfile(userId: string): Promise<AuthUserDto> {
     const user = await authRepository.findById(userId);
 
-    if (!user) {
+    if (!user || user.email !== OWNER_EMAIL) {
       throw new NotFoundError("User not found");
     }
 
@@ -78,12 +60,14 @@ export class AuthService {
   async refreshTokens(rawRefreshToken: string): Promise<AuthWithRefreshResponseDto> {
     const record = await authRefreshRepository.findValidToken(rawRefreshToken);
 
-    if (!record) {
+    if (!record || record.user.email !== OWNER_EMAIL || record.user.id !== record.userId) {
       throw new UnauthorizedError("Invalid or expired refresh token");
     }
 
     // Revoke the old refresh token (rotation)
-    await authRefreshRepository.revokeToken(rawRefreshToken);
+    if (!await authRefreshRepository.consumeToken(rawRefreshToken)) {
+      throw new UnauthorizedError("Invalid or expired refresh token");
+    }
 
     // Issue a new pair
     return this.buildAuthResponse(record.user);

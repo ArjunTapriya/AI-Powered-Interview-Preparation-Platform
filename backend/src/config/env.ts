@@ -7,9 +7,9 @@ export const env = {
   ELEVENLABS_API_KEY: process.env.ELEVENLABS_API_KEY || '',
   DEEPGRAM_API_KEY: process.env.DEEPGRAM_API_KEY || '',
   // JWT secrets and config
-  JWT_SECRET: process.env.JWT_SECRET || 'supersecret',
-  JWT_ALGORITHM: process.env.JWT_ALGORITHM || 'HS256',
-  ADMIN_JWT_SECRET: process.env.ADMIN_JWT_SECRET || process.env.JWT_SECRET || 'supersecretadmin',
+  JWT_SECRET: process.env.JWT_SECRET || '',
+  JWT_ALGORITHM: 'HS256' as const,
+  ADMIN_JWT_SECRET: process.env.ADMIN_JWT_SECRET || process.env.JWT_SECRET || '',
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '15m',
   // Refresh token config (TODO 8)
   REFRESH_TOKEN_EXPIRES_IN: process.env.REFRESH_TOKEN_EXPIRES_IN || '7d',
@@ -18,12 +18,12 @@ export const env = {
   NODE_ENV: process.env.NODE_ENV || 'development',
   API_PREFIX: process.env.API_PREFIX || '/api',
   // Swagger toggle
-  swaggerEnabled: process.env.SWAGGER_ENABLED === 'true',
+  swaggerEnabled: process.env.NODE_ENV === 'development' && process.env.SWAGGER_ENABLED === 'true',
   // Rate limiting
   RATE_LIMIT_WINDOW_MS: Number(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000, // 15 min
   RATE_LIMIT_MAX: Number(process.env.RATE_LIMIT_MAX) || 100,
   // CORS
-  corsOrigins: process.env.CORS_ORIGINS?.split(',') || ['*'],
+  corsOrigins: (process.env.CORS_ORIGINS || process.env.CLIENT_URL || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173')).split(',').map(origin => origin.trim()).filter(origin => origin && origin !== '*'),
   // Judge0 execution service (code execution)
   JUDGE0_API_URL: process.env.JUDGE0_API_URL || 'https://judge0.p.rapidapi.com',
   JUDGE0_API_KEY: process.env.JUDGE0_API_KEY || '',

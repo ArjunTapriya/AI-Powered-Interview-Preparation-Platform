@@ -36,6 +36,10 @@ export function errorHandler(
     return;
   }
 
+  if ("code" in err && err.code === "LIMIT_FILE_SIZE") {
+    return sendError(res, "Upload exceeds the 4 MB limit.", 413);
+  }
+
   if (err instanceof AppError) {
     logger.warn(err.message, {
       requestId: req.requestId,
