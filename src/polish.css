@@ -113,3 +113,11 @@ button:not(:disabled), select { cursor: pointer; }
  .example-tabs button { flex-direction:column; font-size:12px; }
  .practice-example code { font-size:12px; }
 }
+
+.welcome .prep-guide { max-width: 850px; margin: auto; padding: 36px 0 72px; border-top: 1px solid var(--rule); }
+.prep-guide h2 { font-size: clamp(24px,3vw,34px); font-weight: 700; letter-spacing: -.035em; line-height: 1.2; }
+.prep-guide p { margin: 16px 0 24px; }
+.prep-guide details { border-bottom: 1px solid var(--rule); }
+.prep-guide summary { cursor: pointer; padding: 18px 0; font-weight: 600; }
+.prep-guide summary::marker { color: #ff8849; }
+.prep-guide details p { margin-top: 0; }

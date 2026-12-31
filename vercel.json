@@ -29,7 +29,12 @@
         {
           "key": "Permissions-Policy",
           "value": "camera=(), geolocation=(), microphone=(self)"
-        },
+        }
+      ]
+    },
+    {
+      "source": "/:section(auth|onboarding|pricing|dashboard|workspace|evaluation|roadmap|interview-practice|ai-feedback|notes|resume|series|api|health)/:path*",
+      "headers": [
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
@@ -47,8 +52,8 @@
       "destination": "/api"
     },
     {
-      "source": "/(.*)",
-      "destination": "/index.html"
+      "source": "/:section(auth|onboarding|pricing|dashboard|workspace|evaluation|roadmap|interview-practice|ai-feedback|notes|resume|series)/:path*",
+      "destination": "/private.html"
     }
   ]
 }

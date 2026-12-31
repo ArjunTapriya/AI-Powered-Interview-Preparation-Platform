@@ -10,6 +10,7 @@
     "build:vercel": "npm --prefix backend run build && npm run build",
     "test:production": "node --test scripts/production.test.mjs",
     "build": "tsc -b && vite build",
+    "postbuild": "node scripts/render-home.mjs",
     "lint": "eslint .",
     "preview": "vite preview"
   },

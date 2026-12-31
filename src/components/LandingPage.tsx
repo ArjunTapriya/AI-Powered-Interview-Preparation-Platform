@@ -10,23 +10,26 @@ const examples = [
 ];
 
 export function LandingPage() {
-  const { accessToken } = useApp();
+  return <InterviewHome signedIn={Boolean(useApp().accessToken)} />;
+}
+
+export function InterviewHome({ signedIn = false }) {
   const [index, setIndex] = useState(0);
   const [hint, setHint] = useState(false);
   const current = examples[index];
-  const destination = accessToken ? "/dashboard" : "/auth";
+  const destination = signedIn ? "/dashboard" : "/auth";
   return (
     <div className="welcome">
       <nav aria-label="Welcome">
         <div className="prep-brand"><BrainCircuit />Interview Prep</div>
-        <Link to={accessToken ? "/dashboard" : "/auth"}>{accessToken ? "Dashboard" : "Sign in"} <ArrowRight size={16} /></Link>
+        <Link to={signedIn ? "/dashboard" : "/auth"}>{signedIn ? "Dashboard" : "Sign in"} <ArrowRight size={16} /></Link>
       </nav>
       <section className="welcome-hero">
         <div>
-          <p className="welcome-tag"><Sparkles size={16} /> AI interview practice</p>
+          <p className="welcome-tag"><Sparkles size={16} /> AI interview preparation</p>
           <h1>Think out loud.<br /><em>Interview better.</em></h1>
-          <p>Practice coding, system design and behavioral interviews. Get feedback on your answers and see what to work on next.</p>
-          <Link className="prep-cta" to={destination}>{accessToken ? "Open dashboard" : "Sign in to practice"} <ArrowRight size={18} /></Link>
+          <p>Try a coding, system design or behavioral interview question. Explain your answer out loud, then use the hint to check your reasoning.</p>
+          <Link className="prep-cta" to={destination}>{signedIn ? "Open dashboard" : "Sign in to practice"} <ArrowRight size={18} /></Link>
         </div>
         <article className="practice-example" aria-label="Sample interview">
           <div className="example-tabs">
@@ -44,10 +47,27 @@ export function LandingPage() {
           </section>
         </article>
       </section>
-      <section className="welcome-features">
+      <section aria-label="Private workspace features" className="welcome-features">
         <div><Mic /><h3>Explain your thinking</h3><p>Practice spoken answers in a mock interview tailored to your résumé.</p></div>
         <div><PenTool /><h3>Sketch your solution</h3><p>Move between the code editor and whiteboard as you work through a problem.</p></div>
         <div><Timer /><h3>Practice under pressure</h3><p>Choose a time limit and interviewer style, then review your session report.</p></div>
+      </section>
+      <section className="prep-guide" aria-labelledby="guide-title">
+        <h2 id="guide-title">Interview preparation for software engineers</h2>
+        <p>Give yourself 15 minutes. Pick one question above, spend ten minutes answering it without a hint, then use the last five to review your approach.</p>
+        <details>
+          <summary>How should I explain a coding solution?</summary>
+          <p>Start with the simplest correct approach. For the matching pair question, compare every pair, then explain why a map of previous values saves time. Test your solution with two identical numbers and make sure you never use the same index twice.</p>
+        </details>
+        <details>
+          <summary>Where do I start in a system design interview?</summary>
+          <p>Ask how often people create links compared with how often they open them. Sketch one redirect from browser to storage. Now explain what happens when a popular link expires while it is still cached.</p>
+        </details>
+        <details>
+          <summary>How do I structure a behavioral interview answer?</summary>
+          <p>Use STAR: situation, task, action and result. For a disagreement, describe the decision you faced, the evidence you gathered and what changed. Separate your own contribution from the team's work.</p>
+        </details>
+        <p>Sample questions and hints are public. Personalized mock interviews, AI feedback and saved reports are available in the private workspace only.</p>
       </section>
     </div>
   );
